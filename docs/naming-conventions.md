@@ -5,9 +5,9 @@
 > **Status atual:** hoje o código existente em `src/` ainda mistura **PascalCase** em
 > `src/components/`, `src/pages/` e `src/layouts/` (ex.: `HomePage.tsx`, `CardPreview.tsx`,
 > `RootLayout.tsx`) e **camelCase** em `src/lib/` (ex.: `mediaStorage.ts`, `notetypeImport.ts`).
-> A regra `unicorn/filename-case` ainda **não** está ativada no
-> [`.oxlintrc.json`](../.oxlintrc.json). Este documento registra a convenção de referência caso o
-> projeto adote kebab-case para novos arquivos ou em uma migração futura.
+> A regra `unicorn/filename-case` (`kebabCase`) já está configurada como `error` no
+> [`oxlint.config.ts`](../oxlint.config.ts) para valer nos próximos passos de refatoração e nos
+> arquivos novos.
 
 Todo arquivo e diretório novo dentro de `src/` deve usar **kebab-case**: letras minúsculas, números
 e hífens. Nomes de componentes, funções e tipos em PascalCase continuam normais — a regra vale para
@@ -31,7 +31,7 @@ base: `card-preview.spec.tsx` e `template-renderer.spec.ts` estão corretos.
 
 - `index.ts` / `index.tsx` (barril de exports);
 - arquivos de declaração (`*.d.ts`);
-- arquivos de configuração na raiz (`.oxlintrc.json`, `.oxfmtrc.json`, `vite.config.ts`,
+- arquivos de configuração na raiz (`oxlint.config.ts`, `oxfmt.config.ts`, `vite.config.ts`,
   `uno.config.ts`, etc.);
 - arquivos estáticos em `public/`.
 
@@ -54,12 +54,12 @@ promova para `src/components/` quando surgir um segundo consumidor real.
 
 ## Aplicação automática
 
-Hoje o [`.oxlintrc.json`](../.oxlintrc.json) habilita apenas os plugins `react`, `typescript` e
-`oxc`, sem `unicorn/filename-case`. Para rodar o lint atual:
+A regra `unicorn/filename-case` está configurada como `error` (`kebabCase`) em
+[`oxlint.config.ts`](../oxlint.config.ts):
 
 ```bash
 npm run lint
 ```
 
-O [`.oxfmtrc.json`](../.oxfmtrc.json) formata apenas o conteúdo dos arquivos (`npm run fmt` /
+O [`oxfmt.config.ts`](../oxfmt.config.ts) formata apenas o conteúdo dos arquivos (`npm run fmt` /
 `npm run fmt:check`) e não valida nomes de arquivo.

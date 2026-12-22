@@ -23,8 +23,8 @@ arquivo.
 
 ## Regras de renderização e ordenação
 
-Como boa prática (ainda **não** enforçada pelo [`.oxlintrc.json`](../.oxlintrc.json), que hoje usa
-apenas os plugins `react`, `typescript` e `oxc`):
+O [`oxlint.config.ts`](../oxlint.config.ts) executa `react-perf` em `src/**/*.tsx` e
+`eslint-plugin-perfectionist` em todo o código:
 
 - **Evite alocações inline em props JSX**: não passe objetos (`style={{ ... }}`), arrays
   (`items={[...]}`), arrow functions (`onClick={() => ...}`) ou elementos JSX pesados diretamente
@@ -138,6 +138,7 @@ handlers estáveis com `useCallback`.
 
 ```tsx
 import type { ReactNode } from "react";
+
 import type { StudyCard } from "../lib/schemas";
 
 export interface CardListItemProps {
@@ -203,4 +204,5 @@ atualizado com o padrão adotado.
 ## Código
 
 Proibido adicionar comentários narrativos explicando implementação, rotas ou layout de UI.
-JSDoc/TSDoc é restrito a contratos de utilitários e módulos reutilizáveis.
+JSDoc/TSDoc é restrito a contratos de utilitários e módulos reutilizáveis — siga
+[`docs/comments.md`](./comments.md).
