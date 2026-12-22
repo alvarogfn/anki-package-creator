@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { importNoteTypesFromFile } from "../lib/notetypeImport";
 import { type CustomNoteType } from "../lib/schemas";
-import { createId } from "../lib/storage";
 import { Modal } from "./Modal";
 
 interface NoteTypesModalProps {
@@ -12,10 +11,10 @@ interface NoteTypesModalProps {
   onDeleteNoteType: (id: string) => void;
 }
 
-type ModalTab = "manage" | "create" | "import";
+type ModalTab = "manage" | "import";
 
 const SOURCE_LABELS: Record<CustomNoteType["source"], string> = {
-  custom: "Personalizado",
+  custom: "Manual",
   apkg: ".apkg",
   colpkg: ".colpkg",
   txt: ".txt",
@@ -28,100 +27,30 @@ export function NoteTypesModal({
   onAddNoteTypes,
   onDeleteNoteType,
 }: NoteTypesModalProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<ModalTab>("manage");
+  const [tab, setTab] = useState<ModalTab>(noteTypes.length === 0 ? "import" : "manage");
   const [feedback, setFeedback] = useState<{ type: "ok" | "error"; message: string } | null>(null);
-
-  // Create form state
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<"normal" | "cloze">("normal");
-  const [fieldsInput, setFieldsInput] = useState("Frente, Verso, Extra");
-  const [questionFormat, setQuestionFormat] = useState("{{Frente}}");
-  const [answerFormat, setAnswerFormat] = useState(
-    '{{FrontSide}}\n<hr id="answer">\n{{Verso}}\n{{#Extra}}<div style="margin-top: 12px; font-size: 0.875em; color: #78716c;">{{Extra}}</div>{{/Extra}}',
-  );
-  const [css, setCss] = useState("");
-
-  // Import state
   const [isImporting, setIsImporting] = useState(false);
   const [pendingImports, setPendingImports] = useState<CustomNoteType[]>([]);
   const [selectedImportIds, setSelectedImportIds] = useState<Set<string>>(new Set());
-
-  function resetCreateForm() {
-    setName("");
-    setKind("normal");
-    setFieldsInput("Frente, Verso, Extra");
-    setQuestionFormat("{{Frente}}");
-    setAnswerFormat(
-      '{{FrontSide}}\n<hr id="answer">\n{{Verso}}\n{{#Extra}}<div style="margin-top: 12px; font-size: 0.875em; color: #78716c;">{{Extra}}</div>{{/Extra}}',
-    );
-    setCss("");
-  }
-
-  function handleCreateSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    const trimmedName = name.trim();
-    const fields = Array.from(
-      new Set(
-        fieldsInput
-          .split(",")
-          .map((f) => f.trim())
-          .filter(Boolean),
-      ),
-    );
-
-    if (!trimmedName) {
-      setFeedback({ type: "error", message: "Informe um nome para o tipo de nota." });
-      return;
-    }
-    if (fields.length === 0) {
-      setFeedback({ type: "error", message: "Informe ao menos um campo separado por vírgula." });
-      return;
-    }
-
-    const firstField = fields[0] ?? "Frente";
-    const created: CustomNoteType = {
-      id: createId(),
-      name: trimmedName,
-      kind,
-      fields,
-      templates: [
-        {
-          name: "Card 1",
-          questionFormat:
-            questionFormat.trim() ||
-            (kind === "cloze" ? `{{cloze:${firstField}}}` : `{{${firstField}}}`),
-          answerFormat: answerFormat.trim() || "{{FrontSide}}",
-        },
-      ],
-      css,
-      source: "custom",
-      createdAt: new Date().toISOString(),
-    };
-
-    onAddNoteTypes([created]);
-    resetCreateForm();
-    setTab("manage");
-    setFeedback({ type: "ok", message: `Tipo "${created.name}" criado com sucesso.` });
-  }
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    setIsImporting(true);
     setFeedback(null);
-    setPendingImports([]);
-
+    setIsImporting(true);
     try {
-      const found = await importNoteTypesFromFile(file);
-      setPendingImports(found);
-      setSelectedImportIds(new Set(found.map((nt) => nt.id)));
+      const extracted = await importNoteTypesFromFile(file);
+      setPendingImports(extracted);
+      setSelectedImportIds(new Set(extracted.map((nt) => nt.id)));
       setFeedback({
         type: "ok",
-        message: `${found.length} tipo(s) de nota encontrado(s) em "${file.name}". Selecione quais deseja importar.`,
+        message: `${extracted.length} tipo(s) encontrado(s) em "${file.name}". Selecione os que deseja adicionar.`,
       });
     } catch (err) {
+      setPendingImports([]);
+      setSelectedImportIds(new Set());
       setFeedback({
         type: "error",
         message: err instanceof Error ? err.message : "Erro ao importar arquivo.",
@@ -144,7 +73,7 @@ export function NoteTypesModal({
   function handleConfirmImport() {
     const chosen = pendingImports.filter((nt) => selectedImportIds.has(nt.id));
     if (chosen.length === 0) {
-      setFeedback({ type: "error", message: "Selecione pelo menos um tipo para importar." });
+      setFeedback({ type: "error", message: "Selecione ao menos um tipo de nota para importar." });
       return;
     }
 
@@ -163,10 +92,13 @@ export function NoteTypesModal({
       open={open}
       onOpenChange={(next) => {
         setFeedback(null);
+        if (next && noteTypes.length === 0) {
+          setTab("import");
+        }
         onOpenChange(next);
       }}
       title="Tipos de nota (Card Types)"
-      description="Crie novos tipos de card ou importe diretamente de pacotes .apkg e arquivos .txt do Anki."
+      description="Importe e gerencie seus tipos de cards a partir de arquivos .colpkg ou .apkg do Anki."
       size="lg"
     >
       <div className="flex flex-col gap-4">
@@ -178,8 +110,7 @@ export function NoteTypesModal({
           {(
             [
               ["manage", `Meus tipos (${noteTypes.length})`],
-              ["create", "Criar novo"],
-              ["import", "Importar .apkg / .txt"],
+              ["import", "Importar .colpkg / .apkg"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -223,24 +154,16 @@ export function NoteTypesModal({
             {noteTypes.length === 0 ? (
               <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-8 text-center">
                 <p className="m-0 text-sm text-stone-600">
-                  Nenhum tipo personalizado criado ou importado ainda.
+                  Nenhum tipo importado ainda. Envie um arquivo <code>.colpkg</code> ou{" "}
+                  <code>.apkg</code> para começar.
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTab("import")}
-                    className="btn-primary px-3 py-1.5 text-xs"
-                  >
-                    Importar de .apkg / .txt
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab("create")}
-                    className="btn-secondary px-3 py-1.5 text-xs"
-                  >
-                    Criar manualmente
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab("import")}
+                  className="btn-primary px-4 py-2 text-xs"
+                >
+                  Importar .colpkg / .apkg
+                </button>
               </div>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
@@ -276,10 +199,7 @@ export function NoteTypesModal({
 
                     <button
                       type="button"
-                      onClick={() => {
-                        onDeleteNoteType(nt.id);
-                        setFeedback({ type: "ok", message: `Tipo "${nt.name}" removido.` });
-                      }}
+                      onClick={() => onDeleteNoteType(nt.id)}
                       className="btn-danger px-2.5 py-1 text-xs"
                     >
                       Remover
@@ -291,96 +211,11 @@ export function NoteTypesModal({
           </div>
         ) : null}
 
-        {tab === "create" ? (
-          <form onSubmit={handleCreateSubmit} className="flex flex-col gap-3.5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-stone-600">Nome do tipo</span>
-                <input
-                  id="new-notetype-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex: Vocabulário + Exemplo"
-                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm outline-none focus:border-stone-400 focus:bg-white"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-stone-600">Comportamento</span>
-                <select
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value as "normal" | "cloze")}
-                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm outline-none focus:border-stone-400 focus:bg-white"
-                >
-                  <option value="normal">Normal (Frente / Verso / Extras)</option>
-                  <option value="cloze">Omissão (Cloze)</option>
-                </select>
-              </label>
-            </div>
-
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-stone-600">
-                Campos <span className="text-stone-400">(separados por vírgula)</span>
-              </span>
-              <input
-                id="new-notetype-fields"
-                type="text"
-                value={fieldsInput}
-                onChange={(e) => setFieldsInput(e.target.value)}
-                placeholder="Frente, Verso, Exemplo, Dica"
-                className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 font-mono text-xs outline-none focus:border-stone-400 focus:bg-white"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-stone-600">Template da Frente (HTML)</span>
-              <textarea
-                rows={3}
-                value={questionFormat}
-                onChange={(e) => setQuestionFormat(e.target.value)}
-                className="rounded-lg border border-stone-200 bg-stone-50 p-2.5 font-mono text-xs outline-none focus:border-stone-400 focus:bg-white"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-stone-600">Template do Verso (HTML)</span>
-              <textarea
-                rows={4}
-                value={answerFormat}
-                onChange={(e) => setAnswerFormat(e.target.value)}
-                className="rounded-lg border border-stone-200 bg-stone-50 p-2.5 font-mono text-xs outline-none focus:border-stone-400 focus:bg-white"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-stone-600">CSS opcional</span>
-              <textarea
-                rows={2}
-                value={css}
-                onChange={(e) => setCss(e.target.value)}
-                placeholder=".card { font-size: 18px; }"
-                className="rounded-lg border border-stone-200 bg-stone-50 p-2.5 font-mono text-xs outline-none focus:border-stone-400 focus:bg-white"
-              />
-            </label>
-
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setTab("manage")} className="btn-secondary">
-                Cancelar
-              </button>
-              <button id="btn-submit-new-notetype" type="submit" className="btn-primary">
-                Criar tipo de nota
-              </button>
-            </div>
-          </form>
-        ) : null}
-
         {tab === "import" ? (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-5 text-center">
               <p className="m-0 text-sm font-medium text-stone-800">
-                Selecione um pacote <code>.apkg</code>, <code>.colpkg</code> ou exportação{" "}
-                <code>.txt</code> do Anki
+                Selecione um arquivo <code>.colpkg</code> ou <code>.apkg</code> do Anki
               </p>
               <p className="m-0 text-xs text-stone-500">
                 Envie um exemplo do seu baralho para carregar seus tipos de cards, campos e
@@ -390,7 +225,7 @@ export function NoteTypesModal({
                 ref={fileInputRef}
                 id="notetype-import-file"
                 type="file"
-                accept=".apkg,.colpkg,.txt,text/plain"
+                accept=".colpkg,.apkg"
                 onChange={handleFileSelect}
                 className="hidden"
               />
@@ -402,7 +237,7 @@ export function NoteTypesModal({
                   onClick={() => fileInputRef.current?.click()}
                   className="btn-primary"
                 >
-                  {isImporting ? "Lendo arquivo…" : "Escolher arquivo .apkg, .colpkg ou .txt"}
+                  {isImporting ? "Lendo arquivo…" : "Escolher arquivo .colpkg ou .apkg"}
                 </button>
               </div>
             </div>
@@ -417,16 +252,26 @@ export function NoteTypesModal({
                           type="checkbox"
                           checked={selectedImportIds.has(nt.id)}
                           onChange={() => toggleImportSelection(nt.id)}
-                          className="mt-1"
+                          className="mt-1 h-4 w-4 accent-stone-900"
                         />
                         <div className="flex flex-col gap-1">
-                          <span className="text-sm font-semibold text-stone-900">{nt.name}</span>
-                          <span className="font-mono text-xs text-stone-600">
-                            Campos: {nt.fields.join(", ")}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-stone-900">{nt.name}</span>
+                            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+                              {nt.kind === "cloze" ? "Cloze" : "Normal"}
+                            </span>
+                            {nt.ankiId ? (
+                              <span className="rounded bg-teal-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-teal-800">
+                                ID: {nt.ankiId}
+                              </span>
+                            ) : null}
+                          </div>
+                          <span className="text-xs text-stone-600">
+                            Campos: <code className="font-mono">{nt.fields.join(", ")}</code>
                           </span>
-                          <span className="text-xs text-stone-500">
-                            {nt.templates.length} template(s) •{" "}
-                            {nt.kind === "cloze" ? "Cloze" : "Normal"}
+                          <span className="text-[11px] text-stone-500">
+                            {nt.templates.length} template(s):{" "}
+                            {nt.templates.map((t) => t.name).join(", ")}
                           </span>
                         </div>
                       </label>
@@ -443,7 +288,7 @@ export function NoteTypesModal({
                     }}
                     className="btn-secondary"
                   >
-                    Cancelar
+                    Limpar seleção
                   </button>
                   <button
                     id="btn-confirm-import-notetypes"

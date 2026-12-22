@@ -1372,24 +1372,19 @@ export function HomePage() {
                 <span className="text-xs font-medium text-stone-600">Tipo de nota</span>
                 <select
                   id="field-note-type"
-                  value={draft.noteType}
+                  value={
+                    customNoteTypes.some((nt) => nt.id === draft.noteType)
+                      ? draft.noteType
+                      : (customNoteTypes[0]?.id ?? "")
+                  }
                   onChange={(event) => handleNoteTypeChange(event.target.value)}
                   className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
                 >
-                  <optgroup label="Nativos">
-                    <option value="basic">Básico</option>
-                    <option value="basic_reversed">Básico + Invertido</option>
-                    <option value="cloze">Omissão (Cloze)</option>
-                  </optgroup>
-                  {customNoteTypes.length > 0 ? (
-                    <optgroup label="Personalizados / Importados">
-                      {customNoteTypes.map((nt) => (
-                        <option key={nt.id} value={nt.id}>
-                          {nt.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null}
+                  {customNoteTypes.map((nt) => (
+                    <option key={nt.id} value={nt.id}>
+                      {nt.name}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -1733,11 +1728,10 @@ export function HomePage() {
               Como criar cards Anki no navegador?
             </summary>
             <p className="m-0 mt-1.5 text-xs leading-relaxed text-stone-600">
-              Use o editor visual <strong>Lexical</strong> ou o modo <strong>Código</strong> para
-              montar cards <em>Básico</em>, <em>Básico + Invertido</em>, <em>Cloze</em> ou tipos
-              personalizados importados de arquivos <code>.apkg</code>/<code>.txt</code>. Tudo é
-              salvo automaticamente no IndexedDB do seu navegador e exportado direto em{" "}
-              <code>.apkg</code>.
+              Importe seus tipos de cards de um arquivo <code>.colpkg</code> ou <code>.apkg</code> e
+              use o editor visual <strong>Lexical</strong> ou o modo <strong>Código</strong> para
+              criar e organizar os cards. Tudo é salvo automaticamente no IndexedDB do seu navegador
+              e exportado direto em <code>.apkg</code>.
             </p>
           </details>
           <details className="py-2.5">
