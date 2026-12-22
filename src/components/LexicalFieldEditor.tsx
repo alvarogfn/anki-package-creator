@@ -225,11 +225,11 @@ const INLINE_TRIGGER_PATTERNS: Array<{
     create: (code) => $createFormulaBlockNode("typst-doc", code.trim(), true),
   },
   {
-    regex: /\\\[([^\]]+)\\\]$/,
+    regex: /\\\[([^\]]*)\\\]$/,
     create: (code) => $createFormulaBlockNode("mjx-block", code.trim(), true),
   },
   {
-    regex: /\\\(([^)]+)\\\)$/,
+    regex: /\\\(([^)]*)\\\)$/,
     create: (code) => $createFormulaInlineNode("mjx-inline", code, true),
   },
   {
@@ -246,7 +246,7 @@ function AutoConvertFormulaPlugin() {
 
   useEffect(() => {
     return editor.registerNodeTransform(TextNode, (textNode) => {
-      if (!textNode.isSimpleText()) return;
+      if (!textNode.isSimpleText() || !textNode.isAttached()) return;
       const text = textNode.getTextContent();
 
       for (const pattern of INLINE_TRIGGER_PATTERNS) {
@@ -254,8 +254,6 @@ function AutoConvertFormulaPlugin() {
         if (!match || match.index === undefined) continue;
 
         const inner = match[1] ?? "";
-        if (!inner.length) continue;
-
         const start = match.index;
         const end = start + match[0].length;
         const before = text.slice(0, start);
@@ -264,27 +262,28 @@ function AutoConvertFormulaPlugin() {
 
         if (formulaNode instanceof FormulaBlockNode) {
           const parent = textNode.getParent();
+          if (!parent || !parent.isAttached()) return;
+
           if (before) {
             textNode.setTextContent(before);
-            if (parent) {
-              parent.insertAfter(formulaNode);
-              if (after) {
-                const afterPara = $createParagraphNode();
-                afterPara.append($createTextNode(after));
-                formulaNode.insertAfter(afterPara);
-              }
-            }
-          } else if (parent && parent.getChildrenSize() === 1) {
+            parent.insertAfter(formulaNode);
+          } else if (parent.getChildrenSize() === 1) {
             parent.replace(formulaNode);
-            if (after) {
-              const afterPara = $createParagraphNode();
-              afterPara.append($createTextNode(after));
-              formulaNode.insertAfter(afterPara);
-            }
-          } else if (parent) {
+          } else {
             textNode.remove();
             parent.insertAfter(formulaNode);
           }
+
+          // Always ensure an editable paragraph exists below the block node
+          if (after) {
+            const afterPara = $createParagraphNode();
+            afterPara.append($createTextNode(after));
+            formulaNode.insertAfter(afterPara);
+          } else if (!formulaNode.getNextSibling()) {
+            formulaNode.insertAfter($createParagraphNode());
+          }
+          // Clear stale selection inside Lexical so autoFocus in the mini-editor works cleanly
+          $setSelection(null);
         } else {
           if (before) {
             textNode.setTextContent(before);
@@ -294,7 +293,10 @@ function AutoConvertFormulaPlugin() {
           }
           if (after) {
             formulaNode.insertAfter($createTextNode(after));
+          } else if (!formulaNode.getNextSibling()) {
+            formulaNode.insertAfter($createTextNode(" "));
           }
+          $setSelection(null);
         }
         return;
       }
@@ -602,6 +604,10 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
         para.append(node);
         $getRoot().append(para);
       }
+      if (!node.getNextSibling()) {
+        node.insertAfter($createTextNode(" "));
+      }
+      $setSelection(null);
     });
   }
 
@@ -611,6 +617,10 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
       const selectedText = $isRangeSelection(selection) ? selection.getTextContent() : "";
       const node = $createFormulaBlockNode(kind, selectedText, true);
       $insertNodes([node]);
+      if (!node.getNextSibling()) {
+        node.insertAfter($createParagraphNode());
+      }
+      $setSelection(null);
     });
   }
 

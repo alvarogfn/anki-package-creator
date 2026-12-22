@@ -1,5 +1,5 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { $getNodeByKey, type NodeKey } from "lexical";
+import { $createParagraphNode, $createTextNode, $getNodeByKey, type NodeKey } from "lexical";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   getActiveAppTheme,
@@ -121,8 +121,29 @@ export function FormulaBlockWidget({
     editor.focus();
   }
 
+  function exitBlockBelow() {
+    editor.update(() => {
+      const node = $getNodeByKey(nodeKey);
+      if (!node) return;
+      const nextSibling = node.getNextSibling();
+      if (nextSibling) {
+        nextSibling.selectStart();
+      } else {
+        const para = $createParagraphNode();
+        node.insertAfter(para);
+        para.selectStart();
+      }
+    });
+    requestAnimationFrame(() => editor.focus());
+  }
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     e.stopPropagation();
+    if ((e.key === "Enter" && e.shiftKey) || e.key === "Escape") {
+      e.preventDefault();
+      exitBlockBelow();
+      return;
+    }
     if (e.key === "Tab") {
       e.preventDefault();
       const el = e.currentTarget;
@@ -166,14 +187,19 @@ export function FormulaBlockWidget({
           <span className="font-mono text-[10px] text-stone-400">{meta.delims}</span>
         </div>
 
-        <button
-          type="button"
-          title="Remover bloco"
-          onClick={removeNode}
-          className="cursor-pointer rounded px-1.5 py-0.5 text-[11px] leading-none text-stone-400 transition-colors hover:bg-red-50 hover:text-red-700"
-        >
-          ×
-        </button>
+        <div className="flex items-center gap-2">
+          <span className="hidden font-mono text-[10px] text-stone-400 sm:inline">
+            Shift+Enter sair
+          </span>
+          <button
+            type="button"
+            title="Remover bloco"
+            onClick={removeNode}
+            className="cursor-pointer rounded px-1.5 py-0.5 text-[11px] leading-none text-stone-400 transition-colors hover:bg-red-50 hover:text-red-700"
+          >
+            ×
+          </button>
+        </div>
       </div>
 
       <div className="formula-mini-body relative bg-white">
@@ -248,8 +274,38 @@ export function FormulaInlineWidget({
     editor.focus();
   }
 
+  function exitInline() {
+    editor.update(() => {
+      const node = $getNodeByKey(nodeKey);
+      if (!node) return;
+      const nextSibling = node.getNextSibling();
+      if (nextSibling) {
+        nextSibling.selectStart();
+      } else {
+        const textNode = $createTextNode(" ");
+        node.insertAfter(textNode);
+        textNode.selectEnd();
+      }
+    });
+    requestAnimationFrame(() => editor.focus());
+  }
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     e.stopPropagation();
+    if (e.key === "Enter" || e.key === "Escape") {
+      e.preventDefault();
+      exitInline();
+      return;
+    }
+    if (
+      e.key === "ArrowRight" &&
+      e.currentTarget.selectionStart === code.length &&
+      e.currentTarget.selectionEnd === code.length
+    ) {
+      e.preventDefault();
+      exitInline();
+      return;
+    }
     if (e.key === "Backspace" && code.length === 0) {
       e.preventDefault();
       removeNode();
