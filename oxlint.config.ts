@@ -14,6 +14,10 @@ export default defineConfig({
       name: "perfectionist",
       specifier: "eslint-plugin-perfectionist",
     },
+    {
+      name: "anki-package-creator",
+      specifier: "./config/plugins.mjs",
+    },
   ],
   overrides: [
     {
@@ -22,6 +26,12 @@ export default defineConfig({
       rules: {
         "react/only-export-components": ["warn", { allowConstantExport: true }],
         "react/rules-of-hooks": "error",
+      },
+    },
+    {
+      files: ["**/*.test.*", "**/*.spec.*"],
+      rules: {
+        "anki-package-creator/no-computed-style": "error",
       },
     },
   ],
