@@ -1,67 +1,135 @@
-export type HighlightTokenType =
-  | "mjx-bg"
-  | "typst-bg"
-  | "mjx-delim"
-  | "typst-delim"
-  | "cmd"
-  | "comment"
-  | "string"
-  | "number"
-  | "brace"
-  | "op";
+import { createHighlighterCore, type HighlighterCore } from "shiki/core";
+import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
-export interface HighlightSpan {
-  start: number;
-  end: number;
-  type: HighlightTokenType;
-}
+type AppTheme = "light" | "dark";
+type ShikiThemeName = "github-light" | "github-dark";
+
+const SHIKI_THEMES: Record<AppTheme, ShikiThemeName> = {
+  light: "github-light",
+  dark: "github-dark",
+};
+
+const DELIM_COLORS: Record<AppTheme, { mjx: string; typst: string }> = {
+  light: { mjx: "#b45309", typst: "#0f766e" },
+  dark: { mjx: "#fbbf24", typst: "#2dd4bf" },
+};
 
 const MATH_OR_TYPST_BLOCK_REGEX =
   /(\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|\$(?!\$)[^$]+?(?<!\$)\$)/g;
 
-const LATEX_INNER_REGEX =
-  /(%[^\n]*|\\(?:[a-zA-Z]+|[^a-zA-Z\s])|\d+(?:\.\d+)?|[{}[\]()]|[+\-*/=^_&<>~]+)/g;
+let highlighterInstance: HighlighterCore | null = null;
+let highlighterPromise: Promise<HighlighterCore> | null = null;
+const readyListeners = new Set<() => void>();
 
-const TYPST_INNER_REGEX =
-  /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|#[a-zA-Z_][\w-]*|\b(?:let|set|show|import|include|if|else|for|in|while|return|and|or|not|true|false|none|auto)\b|\d+(?:\.\d+)?(?:pt|em|px|cm|mm|%|deg|rad)?|[{}[\]()]|[+\-*/=^_&<>:.,]+)/g;
+export function getActiveAppTheme(): AppTheme {
+  if (typeof document === "undefined") return "light";
+  return document.documentElement.classList.contains("dark") ||
+    document.documentElement.getAttribute("data-theme") === "dark"
+    ? "dark"
+    : "light";
+}
 
-function pushInnerTokens(
-  innerText: string,
-  baseOffset: number,
-  mode: "latex" | "typst",
-  out: HighlightSpan[],
-) {
-  const regex = mode === "latex" ? LATEX_INNER_REGEX : TYPST_INNER_REGEX;
-  regex.lastIndex = 0;
-  let match: RegExpExecArray | null;
+export function ensureShikiReady(): Promise<HighlighterCore> {
+  if (highlighterInstance) return Promise.resolve(highlighterInstance);
+  if (highlighterPromise) return highlighterPromise;
 
-  while ((match = regex.exec(innerText)) !== null) {
-    const token = match[0];
-    const start = baseOffset + match.index;
-    const end = start + token.length;
-
-    let type: HighlightTokenType = "op";
-    if (mode === "latex") {
-      if (token.startsWith("%")) type = "comment";
-      else if (token.startsWith("\\")) type = "cmd";
-      else if (/^\d/.test(token)) type = "number";
-      else if (/^[{}[\]()]$/.test(token)) type = "brace";
-      else type = "op";
-    } else {
-      if (token.startsWith("//")) type = "comment";
-      else if (token.startsWith('"')) type = "string";
-      else if (token.startsWith("#") || /^[a-z]+$/.test(token)) type = "cmd";
-      else if (/^\d/.test(token)) type = "number";
-      else if (/^[{}[\]()]$/.test(token)) type = "brace";
-      else type = "op";
+  highlighterPromise = createHighlighterCore({
+    themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
+    langs: [import("shiki/langs/latex.mjs"), import("shiki/langs/typst.mjs")],
+    engine: createJavaScriptRegexEngine({ forgiving: true }),
+  }).then((hl) => {
+    highlighterInstance = hl;
+    for (const cb of readyListeners) {
+      cb();
     }
+    readyListeners.clear();
+    return hl;
+  });
 
-    out.push({ start, end, type });
+  return highlighterPromise;
+}
+
+export function onShikiReady(callback: () => void): () => void {
+  if (highlighterInstance) {
+    callback();
+    return () => {};
+  }
+  readyListeners.add(callback);
+  void ensureShikiReady();
+  return () => {
+    readyListeners.delete(callback);
+  };
+}
+
+export function observeThemeChange(callback: () => void): () => void {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
+    return () => {};
+  }
+  const observer = new MutationObserver(() => callback());
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "data-theme"],
+  });
+  return () => observer.disconnect();
+}
+
+export interface ShikiColorSpan {
+  start: number;
+  end: number;
+  color: string;
+  bg?: "mjx" | "typst";
+  bold?: boolean;
+  italic?: boolean;
+}
+
+function tokenizeInnerWithShiki(
+  inner: string,
+  baseOffset: number,
+  lang: "latex" | "typst",
+  theme: ShikiThemeName,
+  out: ShikiColorSpan[],
+) {
+  const hl = highlighterInstance;
+  if (!hl || !inner) return;
+
+  // Wrap Typst math mode contents in `$...$` for grammar accuracy when inside `$math$` / `$ math $`
+  // Keep exact character offsets by tokenizing the raw inner text directly.
+  const result = hl.codeToTokens(inner, { lang, theme });
+  let lineOffset = baseOffset;
+
+  for (let i = 0; i < result.tokens.length; i += 1) {
+    const line = result.tokens[i] ?? [];
+    for (const tok of line) {
+      if (tok.content.length > 0 && tok.color) {
+        out.push({
+          start: lineOffset,
+          end: lineOffset + tok.content.length,
+          color: tok.color.toLowerCase(),
+          italic: tok.fontStyle ? (tok.fontStyle & 1) !== 0 : false,
+          bold: tok.fontStyle ? (tok.fontStyle & 2) !== 0 : false,
+        });
+      }
+      lineOffset += tok.content.length;
+    }
+    if (i < result.tokens.length - 1) {
+      // Account for newline delimiter between tokenized lines
+      lineOffset += 1;
+    }
   }
 }
 
-export function tokenizeMathAndTypst(text: string): HighlightSpan[] {
-  const spans: HighlightSpan[] = [];
+export function tokenizeMathAndTypst(
+  text: string,
+  appTheme: AppTheme = getActiveAppTheme(),
+): {
+  spans: ShikiColorSpan[];
+  backgrounds: Array<{ start: number; end: number; kind: "mjx" | "typst" }>;
+} {
+  const spans: ShikiColorSpan[] = [];
+  const backgrounds: Array<{ start: number; end: number; kind: "mjx" | "typst" }> = [];
+  const shikiTheme = SHIKI_THEMES[appTheme];
+  const delimColors = DELIM_COLORS[appTheme];
+
   MATH_OR_TYPST_BLOCK_REGEX.lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -73,10 +141,10 @@ export function tokenizeMathAndTypst(text: string): HighlightSpan[] {
     let delimLen = 2;
     let isTypst = false;
 
-    if (full.startsWith("\\(") && full.endsWith("\\)")) {
-      delimLen = 2;
-      isTypst = false;
-    } else if (full.startsWith("\\[") && full.endsWith("\\]")) {
+    if (
+      (full.startsWith("\\(") && full.endsWith("\\)")) ||
+      (full.startsWith("\\[") && full.endsWith("\\]"))
+    ) {
       delimLen = 2;
       isTypst = false;
     } else if (full.startsWith("$$") && full.endsWith("$$") && full.length >= 4) {
@@ -89,17 +157,26 @@ export function tokenizeMathAndTypst(text: string): HighlightSpan[] {
       continue;
     }
 
-    spans.push({ start, end, type: isTypst ? "typst-bg" : "mjx-bg" });
-    spans.push({ start, end: start + delimLen, type: isTypst ? "typst-delim" : "mjx-delim" });
-    spans.push({ start: end - delimLen, end, type: isTypst ? "typst-delim" : "mjx-delim" });
+    const kind = isTypst ? "typst" : "mjx";
+    backgrounds.push({ start, end, kind });
+
+    const dColor = delimColors[kind];
+    spans.push({ start, end: start + delimLen, color: dColor, bold: true });
+    spans.push({ start: end - delimLen, end, color: dColor, bold: true });
 
     const inner = full.slice(delimLen, full.length - delimLen);
     if (inner) {
-      pushInnerTokens(inner, start + delimLen, isTypst ? "typst" : "latex", spans);
+      tokenizeInnerWithShiki(
+        inner,
+        start + delimLen,
+        isTypst ? "typst" : "latex",
+        shikiTheme,
+        spans,
+      );
     }
   }
 
-  return spans;
+  return { spans, backgrounds };
 }
 
 function escapeHtml(text: string): string {
@@ -107,26 +184,31 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * Renders plain code text with syntax-highlighted spans for MathJax and Typst blocks.
+ * Renders plain code text with Shiki inline token colors for MathJax and Typst blocks.
  * Used as the synchronized backdrop inside the Code mode textarea editor.
  */
-export function renderHighlightedHtml(text: string): string {
-  const spans = tokenizeMathAndTypst(text);
-  const fgSpans = spans.filter((s) => s.type !== "mjx-bg" && s.type !== "typst-bg");
+export function renderHighlightedHtml(
+  text: string,
+  appTheme: AppTheme = getActiveAppTheme(),
+): string {
+  const { spans } = tokenizeMathAndTypst(text, appTheme);
 
-  if (fgSpans.length === 0) {
+  if (spans.length === 0) {
     return escapeHtml(text) + (text.endsWith("\n") ? " " : "");
   }
 
   let html = "";
   let cursor = 0;
 
-  for (const span of fgSpans) {
+  for (const span of spans) {
     if (span.start < cursor) continue;
     if (span.start > cursor) {
       html += escapeHtml(text.slice(cursor, span.start));
     }
-    html += `<span class="hl-tok-${span.type}">${escapeHtml(text.slice(span.start, span.end))}</span>`;
+    const styles = [`color:${span.color}`];
+    if (span.bold) styles.push("font-weight:600");
+    if (span.italic) styles.push("font-style:italic");
+    html += `<span style="${styles.join(";")}">${escapeHtml(text.slice(span.start, span.end))}</span>`;
     cursor = span.end;
   }
 
@@ -134,12 +216,15 @@ export function renderHighlightedHtml(text: string): string {
     html += escapeHtml(text.slice(cursor));
   }
 
-  // Trailing space ensures the final empty newline keeps identical height to textarea
   if (text.endsWith("\n")) {
     html += " ";
   }
   return html;
 }
+
+/* ============================================================================
+   CSS Custom Highlight API for Lexical (zero DOM mutation, zero .apkg pollution)
+   ============================================================================ */
 
 interface TextSegment {
   node: Text;
@@ -147,21 +232,10 @@ interface TextSegment {
   end: number;
 }
 
-const HIGHLIGHT_TYPES: HighlightTokenType[] = [
-  "mjx-bg",
-  "typst-bg",
-  "mjx-delim",
-  "typst-delim",
-  "cmd",
-  "comment",
-  "string",
-  "number",
-  "brace",
-  "op",
-];
-
-// Keep a registry per editor root so multiple Lexical editors coexist without wiping each other
-const editorRangesMap = new Map<HTMLElement, Map<HighlightTokenType, Range[]>>();
+const editorRangesMap = new Map<HTMLElement, Map<string, Range[]>>();
+const registeredHighlightNames = new Set<string>();
+const injectedStyleKeys = new Set<string>();
+let highlightStyleEl: HTMLStyleElement | null = null;
 
 function supportsCssHighlights(): boolean {
   return (
@@ -170,6 +244,38 @@ function supportsCssHighlights(): boolean {
     "highlights" in CSS &&
     typeof Highlight === "function"
   );
+}
+
+function ensureStyleElement(): HTMLStyleElement | null {
+  if (typeof document === "undefined") return null;
+  if (highlightStyleEl && highlightStyleEl.isConnected) return highlightStyleEl;
+  const existing = document.getElementById("apc-shiki-highlights");
+  if (existing instanceof HTMLStyleElement) {
+    highlightStyleEl = existing;
+    return existing;
+  }
+  const el = document.createElement("style");
+  el.id = "apc-shiki-highlights";
+  document.head.appendChild(el);
+  highlightStyleEl = el;
+  return el;
+}
+
+function colorToHighlightKey(color: string, bold?: boolean, italic?: boolean): string {
+  const safe = color.replace(/[^a-z0-9]/gi, "");
+  return `apc-s-${safe}${bold ? "-b" : ""}${italic ? "-i" : ""}`;
+}
+
+function ensureHighlightCssRule(key: string, color: string, bold?: boolean, italic?: boolean) {
+  if (injectedStyleKeys.has(key)) return;
+  const styleEl = ensureStyleElement();
+  if (!styleEl) return;
+
+  injectedStyleKeys.add(key);
+  const rules = [`color: ${color};`];
+  if (bold) rules.push("font-weight: 600;");
+  if (italic) rules.push("font-style: italic;");
+  styleEl.textContent += `::highlight(${key}) { ${rules.join(" ")} }\n`;
 }
 
 function collectEditorText(root: HTMLElement): { text: string; segments: TextSegment[] } {
@@ -208,22 +314,30 @@ function findPoint(segments: TextSegment[], offset: number): { node: Text; offse
 function rebuildGlobalHighlights() {
   if (!supportsCssHighlights()) return;
 
-  for (const type of HIGHLIGHT_TYPES) {
-    const allRanges: Range[] = [];
-    for (const [el, map] of editorRangesMap.entries()) {
-      if (!el.isConnected) {
-        editorRangesMap.delete(el);
-        continue;
-      }
-      const ranges = map.get(type);
-      if (ranges) allRanges.push(...ranges);
+  const aggregated = new Map<string, Range[]>();
+  for (const [el, map] of editorRangesMap.entries()) {
+    if (!el.isConnected) {
+      editorRangesMap.delete(el);
+      continue;
     }
+    for (const [name, ranges] of map.entries()) {
+      const target = aggregated.get(name) ?? [];
+      target.push(...ranges);
+      aggregated.set(name, target);
+    }
+  }
 
-    const name = `apc-${type}`;
-    if (allRanges.length > 0) {
-      CSS.highlights.set(name, new Highlight(...allRanges));
-    } else {
-      CSS.highlights.delete(name);
+  for (const oldName of Array.from(registeredHighlightNames)) {
+    if (!aggregated.has(oldName)) {
+      CSS.highlights.delete(oldName);
+      registeredHighlightNames.delete(oldName);
+    }
+  }
+
+  for (const [name, ranges] of aggregated.entries()) {
+    if (ranges.length > 0) {
+      CSS.highlights.set(name, new Highlight(...ranges));
+      registeredHighlightNames.add(name);
     }
   }
 }
@@ -231,28 +345,49 @@ function rebuildGlobalHighlights() {
 export function updateEditorCssHighlights(root: HTMLElement) {
   if (!supportsCssHighlights()) return;
 
+  const appTheme = getActiveAppTheme();
   const { text, segments } = collectEditorText(root);
-  const spans = tokenizeMathAndTypst(text);
-  const byType = new Map<HighlightTokenType, Range[]>();
+  const { spans, backgrounds } = tokenizeMathAndTypst(text, appTheme);
+  const byName = new Map<string, Range[]>();
+
+  for (const bg of backgrounds) {
+    const startPt = findPoint(segments, bg.start);
+    const endPt = findPoint(segments, bg.end);
+    if (!startPt || !endPt) continue;
+    try {
+      const range = new Range();
+      range.setStart(startPt.node, startPt.offset);
+      range.setEnd(endPt.node, endPt.offset);
+      const name = bg.kind === "typst" ? "apc-typst-bg" : "apc-mjx-bg";
+      const list = byName.get(name) ?? [];
+      list.push(range);
+      byName.set(name, list);
+    } catch {
+      // Ignore transient offset mismatches while typing
+    }
+  }
 
   for (const span of spans) {
     const startPt = findPoint(segments, span.start);
     const endPt = findPoint(segments, span.end);
     if (!startPt || !endPt) continue;
 
+    const name = colorToHighlightKey(span.color, span.bold, span.italic);
+    ensureHighlightCssRule(name, span.color, span.bold, span.italic);
+
     try {
       const range = new Range();
       range.setStart(startPt.node, startPt.offset);
       range.setEnd(endPt.node, endPt.offset);
-      const list = byType.get(span.type) ?? [];
+      const list = byName.get(name) ?? [];
       list.push(range);
-      byType.set(span.type, list);
+      byName.set(name, list);
     } catch {
-      // Ignore transient DOM offset mismatches during rapid typing
+      // Ignore transient offset mismatches while typing
     }
   }
 
-  editorRangesMap.set(root, byType);
+  editorRangesMap.set(root, byName);
   rebuildGlobalHighlights();
 }
 

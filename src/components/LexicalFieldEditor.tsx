@@ -24,7 +24,12 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isVideoAsset } from "../lib/mediaStorage";
 import { type MediaAsset } from "../lib/schemas";
-import { clearEditorCssHighlights, updateEditorCssHighlights } from "../lib/syntaxHighlight";
+import {
+  clearEditorCssHighlights,
+  observeThemeChange,
+  onShikiReady,
+  updateEditorCssHighlights,
+} from "../lib/syntaxHighlight";
 
 interface LexicalFieldEditorProps {
   id: string;
@@ -192,6 +197,14 @@ function SyntaxHighlightPlugin() {
       requestAnimationFrame(refresh);
     });
 
+    const offShiki = onShikiReady(() => {
+      requestAnimationFrame(refresh);
+    });
+
+    const offTheme = observeThemeChange(() => {
+      requestAnimationFrame(refresh);
+    });
+
     if (activeRoot) {
       requestAnimationFrame(refresh);
     }
@@ -199,6 +212,8 @@ function SyntaxHighlightPlugin() {
     return () => {
       unregisterRoot();
       unregisterUpdate();
+      offShiki();
+      offTheme();
       if (activeRoot) {
         clearEditorCssHighlights(activeRoot);
       }

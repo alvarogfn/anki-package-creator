@@ -1,5 +1,10 @@
-import { useMemo, useRef, type RefObject } from "react";
-import { renderHighlightedHtml } from "../lib/syntaxHighlight";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  getActiveAppTheme,
+  observeThemeChange,
+  onShikiReady,
+  renderHighlightedHtml,
+} from "../lib/syntaxHighlight";
 
 interface HighlightedTextareaProps {
   id?: string;
@@ -21,8 +26,24 @@ export function HighlightedTextarea({
   onFocus,
 }: HighlightedTextareaProps) {
   const preRef = useRef<HTMLPreElement>(null);
+  const [shikiTick, setShikiTick] = useState(0);
+  const [theme, setTheme] = useState<"light" | "dark">(getActiveAppTheme);
 
-  const highlightedHtml = useMemo(() => renderHighlightedHtml(value), [value]);
+  useEffect(() => {
+    const offShiki = onShikiReady(() => setShikiTick((n) => n + 1));
+    const offTheme = observeThemeChange(() => setTheme(getActiveAppTheme()));
+    return () => {
+      offShiki();
+      offTheme();
+    };
+  }, []);
+
+  const highlightedHtml = useMemo(
+    () => renderHighlightedHtml(value, theme),
+    // shikiTick forces re-tokenization once Shiki finishes lazy-loading
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shikiTick, theme, value],
+  );
 
   function handleScroll(event: React.UIEvent<HTMLTextAreaElement>) {
     if (!preRef.current) return;

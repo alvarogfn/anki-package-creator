@@ -44,11 +44,11 @@ export function ThemeToggle() {
           : "Tema claro ativo — clicar para tema escuro"
       }
       onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
-      className="relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full border border-stone-300 bg-stone-200 p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+      className="theme-toggle-track relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full border border-stone-300 bg-stone-200 p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
     >
       <span
         className={[
-          "flex h-5.5 w-5.5 items-center justify-center rounded-full bg-white text-stone-800 shadow-xs transition-transform",
+          "theme-toggle-knob flex h-5.5 w-5.5 items-center justify-center rounded-full bg-white text-stone-800 shadow-xs transition-transform",
           isDark ? "translate-x-6" : "translate-x-0",
         ].join(" ")}
       >
