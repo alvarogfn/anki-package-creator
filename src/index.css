@@ -391,13 +391,6 @@ html.dark .cloze-answer {
   background-color: rgba(6, 95, 70, 0.45);
   color: #a7f3d0;
 }
-/* Keep Typst SVG plots & diagrams on a crisp light paper surface so colors stay true */
-html.dark .typst-block svg,
-html.dark .typst-inline svg {
-  background-color: #fafaf9;
-  border-radius: 0.5rem;
-  padding: 0.35rem;
-}
 
 /* Shiki block background tint in dark mode */
 html.dark::highlight(apc-mjx-bg) {

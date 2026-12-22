@@ -171,11 +171,12 @@ export function replaceMediaTokensForAnki(html: string, mediaList: MediaAsset[])
   return html.replace(MEDIA_TOKEN_REGEX, (_match, rawFilename: string, rawCss?: string) => {
     const filename = rawFilename.trim();
     const asset = mediaList.find((m) => m.filename === filename);
-    const style = buildMediaStyle("max-width:100%; height:auto; border-radius:8px", rawCss);
+    const customCss = sanitizeCustomCss(rawCss);
+    const styleAttr = customCss ? ` style="${customCss};"` : "";
     if (asset && isVideoAsset(asset)) {
-      return `<video src="${filename}" controls style="${style}"></video>`;
+      return `<video src="${filename}" controls${styleAttr}></video>`;
     }
-    return `<img src="${filename}" alt="${filename}" style="${style}" />`;
+    return `<img src="${filename}" alt="${filename}"${styleAttr}>`;
   });
 }
 

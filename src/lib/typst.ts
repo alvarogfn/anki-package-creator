@@ -125,9 +125,27 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+function isNeutralDarkColor(value: string): boolean {
+  const normalized = value.trim().toLowerCase().replace(/\s+/g, "");
+  return (
+    normalized === "#000" ||
+    normalized === "#000000" ||
+    normalized === "#1c1917" ||
+    normalized === "#111" ||
+    normalized === "#111111" ||
+    normalized === "#0c0a09" ||
+    normalized === "#18181b" ||
+    normalized === "#0f172a" ||
+    normalized === "black" ||
+    normalized === "rgb(0,0,0)" ||
+    normalized === "rgb(28,25,23)"
+  );
+}
+
 /**
  * Strips typst.ts interactive JS viewer bloat (`<script>`, `<foreignObject>`, `<style>`,
- * `data-tid`, `h5:div` selection layers, empty hint groups) to produce a pure, standalone SVG.
+ * `data-tid`, `h5:div` selection layers, empty hint groups) to produce a pure, standalone SVG
+ * that adapts to light and dark mode via `currentColor` without any CSS classes.
  */
 function stripTypstSvgBloat(svgMarkup: string): string {
   const trimmed = svgMarkup.trim();
@@ -160,7 +178,7 @@ function stripTypstSvgBloat(svgMarkup: string): string {
     if (!defs.children.length) defs.remove();
   }
 
-  // Clean internal metadata/attributes
+  // Clean internal metadata/attributes and convert neutral dark colors to `currentColor`
   const attrsToStrip = ["data-tid", "data-width", "data-height", "xmlns:h5"];
   const allEls = [svgEl, ...Array.from(svgEl.querySelectorAll("*"))];
   for (const el of allEls) {
@@ -171,9 +189,29 @@ function stripTypstSvgBloat(svgMarkup: string): string {
     if (cls && cls.startsWith("typst-")) {
       el.removeAttribute("class");
     }
+
+    for (const colorAttr of ["fill", "stroke"] as const) {
+      const val = el.getAttribute(colorAttr);
+      if (val && isNeutralDarkColor(val)) {
+        el.setAttribute(colorAttr, "currentColor");
+      }
+    }
+
+    // Handle inline style fill/stroke if emitted by Typst
+    const styleVal = el.getAttribute("style");
+    if (styleVal) {
+      const updatedStyle = styleVal.replace(
+        /\b(fill|stroke)\s*:\s*([^;]+)/gi,
+        (full, prop: string, rawVal: string) =>
+          isNeutralDarkColor(rawVal) ? `${prop}: currentColor` : full,
+      );
+      if (updatedStyle !== styleVal) {
+        el.setAttribute("style", updatedStyle);
+      }
+    }
   }
 
-  // Ensure outline glyph paths don't lose fill when <style> is stripped
+  // Ensure outline glyph paths don't keep unused class attribute
   for (const path of Array.from(svgEl.querySelectorAll("path.outline_glyph"))) {
     path.removeAttribute("class");
   }
@@ -184,7 +222,6 @@ function stripTypstSvgBloat(svgMarkup: string): string {
     svgEl.removeAttribute("style");
   }
 
-  // Make sure root SVG has clean vertical-align for inline math formulas
   return new XMLSerializer().serializeToString(svgEl).replace(/\s+xmlns:xlink="[^"]*"/g, "");
 }
 

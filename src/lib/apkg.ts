@@ -188,6 +188,22 @@ function normalizeForAnki(content: string): string {
   return cleanHtmlForAnki(withBreaks);
 }
 
+/**
+ * Formats generated Anki HTML with clean blank lines between `<br>`, `<svg>`,
+ * cloze-wrapped SVGs, `<img>`, and `<video>` blocks so the Source Code tab in Anki
+ * is easy to read and debug without adding extra visual spacing.
+ */
+function formatAnkiHtml(html: string): string {
+  return html
+    .replace(/(<br\s*\/?>)/gi, "$1\n\n")
+    .replace(/(\{\{c\d+::<svg[\s\S]*?<\/svg>\}\})/gi, "\n\n$1\n\n")
+    .replace(/(?<!::)(<svg[\s\S]*?<\/svg>)/gi, "\n\n$1\n\n")
+    .replace(/(<(?:img|video)\b[^>]*>(?:<\/video>)?)/gi, "\n\n$1\n\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 async function normalizeForAnkiAsync(
   content: string,
   enableTypst: boolean,
@@ -200,14 +216,15 @@ async function normalizeForAnkiAsync(
     referencedOut.add(name);
   }
   const withMedia = replaceMediaTokensForAnki(cleaned, mediaList);
-  if (enableTypst && hasTypst(withMedia)) {
-    return renderTypstTokensToSvg(withMedia, {
-      typstHeader,
-      clozeMode: "plain",
-      forAnki: true,
-    });
-  }
-  return withMedia;
+  const withTypst =
+    enableTypst && hasTypst(withMedia)
+      ? await renderTypstTokensToSvg(withMedia, {
+          typstHeader,
+          clozeMode: "plain",
+          forAnki: true,
+        })
+      : withMedia;
+  return formatAnkiHtml(withTypst);
 }
 
 export async function exportCardsToApkg(
