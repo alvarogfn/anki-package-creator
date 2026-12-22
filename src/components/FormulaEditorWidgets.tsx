@@ -137,20 +137,30 @@ export function FormulaBlockWidget({
   }
 
   function exitBlockBelow() {
+    textareaRef.current?.blur();
     setIsFocused(false);
-    editor.update(() => {
-      const node = $getNodeByKey(nodeKey);
-      if (!node) return;
-      const nextSibling = node.getNextSibling();
-      if (nextSibling) {
-        nextSibling.selectStart();
-      } else {
-        const para = $createParagraphNode();
-        node.insertAfter(para);
-        para.selectStart();
-      }
-    });
-    requestAnimationFrame(() => editor.focus());
+    editor.update(
+      () => {
+        const node = $getNodeByKey(nodeKey);
+        if (!node) return;
+        const nextSibling = node.getNextSibling();
+        if (nextSibling && nextSibling.getType() !== "formula-block") {
+          nextSibling.selectStart();
+        } else {
+          const para = $createParagraphNode();
+          node.insertAfter(para);
+          para.selectStart();
+        }
+      },
+      {
+        discrete: true,
+        onUpdate: () => {
+          const rootEl = editor.getRootElement();
+          rootEl?.focus();
+          editor.focus();
+        },
+      },
+    );
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -324,20 +334,30 @@ export function FormulaInlineWidget({
   }
 
   function exitInline() {
+    inputRef.current?.blur();
     setIsFocused(false);
-    editor.update(() => {
-      const node = $getNodeByKey(nodeKey);
-      if (!node) return;
-      const nextSibling = node.getNextSibling();
-      if (nextSibling) {
-        nextSibling.selectStart();
-      } else {
-        const textNode = $createTextNode(" ");
-        node.insertAfter(textNode);
-        textNode.selectEnd();
-      }
-    });
-    requestAnimationFrame(() => editor.focus());
+    editor.update(
+      () => {
+        const node = $getNodeByKey(nodeKey);
+        if (!node) return;
+        const nextSibling = node.getNextSibling();
+        if (nextSibling && nextSibling.getType() !== "formula-inline") {
+          nextSibling.selectStart();
+        } else {
+          const textNode = $createTextNode(" ");
+          node.insertAfter(textNode);
+          textNode.selectEnd();
+        }
+      },
+      {
+        discrete: true,
+        onUpdate: () => {
+          const rootEl = editor.getRootElement();
+          rootEl?.focus();
+          editor.focus();
+        },
+      },
+    );
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
