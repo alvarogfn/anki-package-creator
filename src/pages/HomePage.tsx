@@ -8,6 +8,7 @@ import { LexicalFieldEditor } from "../components/LexicalFieldEditor";
 import { MediaLibraryPane } from "../components/MediaLibraryPane";
 import { Modal } from "../components/Modal";
 import { NoteTypesModal } from "../components/NoteTypesModal";
+import { PreviewCssModal } from "../components/PreviewCssModal";
 import { TypstConfigModal } from "../components/TypstConfigModal";
 import { TypstToggle } from "../components/TypstToggle";
 import { exportCardsToApkg } from "../lib/apkg";
@@ -112,6 +113,7 @@ export function HomePage() {
   const [backupOpen, setBackupOpen] = useState(false);
   const [noteTypesOpen, setNoteTypesOpen] = useState(false);
   const [typstConfigOpen, setTypstConfigOpen] = useState(false);
+  const [previewCssOpen, setPreviewCssOpen] = useState(false);
   const [deleteTargetCard, setDeleteTargetCard] = useState<StudyCard | null>(null);
 
   // Floating context menu state (long-press / right-click on card list item)
@@ -725,6 +727,7 @@ export function HomePage() {
         lastBackupAt: null,
         enableTypst: false,
         typstHeader: DEFAULT_TYPST_HEADER,
+        previewCss: "",
       },
     };
     setSelectedCardId(null);
@@ -750,6 +753,58 @@ export function HomePage() {
       },
     });
   }
+
+  async function handleSavePreviewCss(nextCss: string) {
+    if (!workspace) return;
+    await persist({
+      ...workspace,
+      settings: {
+        ...workspace.settings,
+        previewCss: nextCss,
+      },
+    });
+  }
+
+  useEffect(() => {
+    const rawCss = workspace?.settings.previewCss ?? "";
+    const styleId = "apc-preview-custom-css";
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+
+    if (!rawCss.trim()) {
+      styleEl?.remove();
+      return;
+    }
+
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+
+    // Scope Anki selectors cleanly to `.card-preview-content` (mapping `.card` -> `.card-preview-content`)
+    const scoped = rawCss.replace(
+      /(^|})(\s*)([^@{}][^{}]*?)\s*\{/g,
+      (_match, brace: string, ws: string, selectorList: string) => {
+        const prefixed = selectorList
+          .split(",")
+          .map((sel) => {
+            const trimmed = sel.trim();
+            if (!trimmed) return trimmed;
+            if (/^\.card\b/.test(trimmed)) {
+              return trimmed.replace(/^\.card\b/, ".card-preview-content");
+            }
+            if (trimmed.startsWith(".card-preview-content")) {
+              return trimmed;
+            }
+            return `.card-preview-content ${trimmed}`;
+          })
+          .join(", ");
+        return `${brace}${ws}${prefixed} {`;
+      },
+    );
+
+    styleEl.textContent = scoped;
+  }, [workspace?.settings.previewCss]);
 
   async function handleUploadMedia(assets: MediaAsset[]) {
     if (!workspace || assets.length === 0) return;
@@ -1023,6 +1078,15 @@ export function HomePage() {
             className="btn-secondary px-3 py-1.5 text-xs"
           >
             Configurar Typst
+          </button>
+
+          <button
+            id="btn-open-preview-css"
+            type="button"
+            onClick={() => setPreviewCssOpen(true)}
+            className="btn-secondary px-3 py-1.5 text-xs"
+          >
+            CSS do preview
           </button>
 
           <button
@@ -1720,6 +1784,13 @@ export function HomePage() {
         onOpenChange={setTypstConfigOpen}
         typstHeader={workspace.settings.typstHeader}
         onSaveHeader={(header) => void handleSaveTypstHeader(header)}
+      />
+
+      <PreviewCssModal
+        open={previewCssOpen}
+        onOpenChange={setPreviewCssOpen}
+        previewCss={workspace.settings.previewCss}
+        onSaveCss={(css) => void handleSavePreviewCss(css)}
       />
 
       <NoteTypesModal

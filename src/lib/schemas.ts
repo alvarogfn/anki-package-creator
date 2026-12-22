@@ -83,6 +83,7 @@ export const DeckSettingsSchema = z.object({
   lastBackupAt: z.string().datetime().nullable(),
   enableTypst: z.boolean().default(false),
   typstHeader: z.string().default(DEFAULT_TYPST_HEADER),
+  previewCss: z.string().default(""),
 });
 export type DeckSettings = z.infer<typeof DeckSettingsSchema>;
 

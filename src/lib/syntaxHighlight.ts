@@ -35,7 +35,11 @@ export function ensureShikiReady(): Promise<HighlighterCore> {
 
   highlighterPromise = createHighlighterCore({
     themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
-    langs: [import("shiki/langs/latex.mjs"), import("shiki/langs/typst.mjs")],
+    langs: [
+      import("shiki/langs/latex.mjs"),
+      import("shiki/langs/typst.mjs"),
+      import("shiki/langs/css.mjs"),
+    ],
     engine: createJavaScriptRegexEngine({ forgiving: true }),
   }).then((hl) => {
     highlighterInstance = hl;
@@ -228,7 +232,7 @@ export function renderHighlightedHtml(
  */
 export function highlightStandaloneCode(
   code: string,
-  lang: "latex" | "typst",
+  lang: "latex" | "typst" | "css",
   appTheme: AppTheme = getActiveAppTheme(),
 ): string {
   const hl = highlighterInstance;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_TYPST_HEADER } from "../lib/schemas";
 import { Modal } from "./Modal";
+import { ShikiCodeEditor } from "./ShikiCodeEditor";
 
 interface TypstConfigModalProps {
   open: boolean;
@@ -42,11 +43,14 @@ export function TypstConfigModal({
       size="lg"
     >
       <div className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+            <label
+              htmlFor="typst-header-editor"
+              className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+            >
               Cabeçalho / Preâmbulo Typst
-            </span>
+            </label>
             <span
               className={[
                 "rounded px-2 py-0.5 text-[11px] font-medium",
@@ -57,23 +61,25 @@ export function TypstConfigModal({
             </span>
           </div>
 
-          <textarea
+          <ShikiCodeEditor
             id="typst-header-editor"
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            lang="typst"
             rows={12}
-            spellCheck={false}
-            className="w-full resize-y rounded-xl border border-stone-200 bg-stone-950 p-4 font-mono text-[13px] leading-relaxed text-stone-100 outline-none transition-colors focus:border-teal-500"
+            onChange={setDraft}
           />
-        </label>
+        </div>
 
         <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs leading-relaxed text-stone-600">
-          <strong>Dica:</strong> blocos{" "}
-          <code className="rounded bg-stone-200/80 px-1 font-mono text-[11px]">$$ ... $$</code> são
-          compilados como um <strong>documento Typst completo</strong> (você pode usar gráficos com{" "}
+          <strong>Dica:</strong> use{" "}
+          <code className="rounded bg-stone-200/80 px-1 font-mono text-[11px]">$math$</code> para
+          fórmulas inline,{" "}
+          <code className="rounded bg-stone-200/80 px-1 font-mono text-[11px]">$ math $</code> para
+          blocos matemáticos e{" "}
+          <code className="rounded bg-stone-200/80 px-1 font-mono text-[11px]">$$ ... $$</code> para
+          um <strong>documento Typst completo</strong> (gráficos com{" "}
           <code className="font-mono text-[11px]">lq</code>, desenhos com{" "}
-          <code className="font-mono text-[11px]">cetz</code>, tabelas, diagramas e matemática). Na
-          exportação <code>.apkg</code>, tudo vira SVG embutido.
+          <code className="font-mono text-[11px]">cetz</code>, tabelas, etc.).
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3">

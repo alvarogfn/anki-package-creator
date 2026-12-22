@@ -85,6 +85,7 @@ export function createSeedWorkspace(): WorkspaceData {
       lastBackupAt: null,
       enableTypst: false,
       typstHeader: DEFAULT_TYPST_HEADER,
+      previewCss: "",
     },
   };
 }
