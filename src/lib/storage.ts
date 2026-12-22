@@ -24,12 +24,12 @@ export function createSeedWorkspace(): WorkspaceData {
     media: [],
     noteTypes: [],
     settings: {
-      packageName: "anki-package-creator",
       defaultDeck: "Geral",
-      lastBackupAt: null,
       enableTypst: false,
-      typstHeader: DEFAULT_TYPST_HEADER,
+      lastBackupAt: null,
+      packageName: "anki-package-creator",
       previewCss: "",
+      typstHeader: DEFAULT_TYPST_HEADER,
     },
     version: 1,
   };
@@ -80,8 +80,8 @@ function deduplicateWorkspaceNoteTypes(data: WorkspaceData): {
     changed: true,
     data: {
       ...data,
-      noteTypes: uniqueTypes,
       cards: nextCards,
+      noteTypes: uniqueTypes,
     },
   };
 }

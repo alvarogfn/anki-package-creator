@@ -68,10 +68,10 @@ export class FormulaBlockNode extends DecoratorNode<ReactNode> {
   decorate(): ReactNode {
     return (
       <FormulaBlockWidget
-        nodeKey={this.getKey()}
-        kind={this.__kind}
-        initialCode={this.__code}
         autoFocus={this.__autoFocus}
+        initialCode={this.__code}
+        kind={this.__kind}
+        nodeKey={this.getKey()}
       />
     );
   }
@@ -91,10 +91,10 @@ export class FormulaBlockNode extends DecoratorNode<ReactNode> {
   exportJSON(): SerializedFormulaBlockNode {
     return {
       ...super.exportJSON(),
+      code: this.__code,
+      kind: this.__kind,
       type: "formula-block",
       version: 1,
-      kind: this.__kind,
-      code: this.__code,
     };
   }
 
@@ -146,10 +146,10 @@ export class FormulaInlineNode extends DecoratorNode<ReactNode> {
   decorate(): ReactNode {
     return (
       <FormulaInlineWidget
-        nodeKey={this.getKey()}
-        kind={this.__kind}
-        initialCode={this.__code}
         autoFocus={this.__autoFocus}
+        initialCode={this.__code}
+        kind={this.__kind}
+        nodeKey={this.getKey()}
       />
     );
   }
@@ -167,10 +167,10 @@ export class FormulaInlineNode extends DecoratorNode<ReactNode> {
   exportJSON(): SerializedFormulaInlineNode {
     return {
       ...super.exportJSON(),
+      code: this.__code,
+      kind: this.__kind,
       type: "formula-inline",
       version: 1,
-      kind: this.__kind,
-      code: this.__code,
     };
   }
 

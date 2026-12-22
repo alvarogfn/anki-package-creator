@@ -108,7 +108,7 @@ export function HomePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isDirty, setIsDirty] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: "ok" | "error" } | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: "error" | "ok" } | null>(null);
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
@@ -119,7 +119,7 @@ export function HomePage() {
 
   // Floating context menu state (long-press / right-click on card list item)
   const [ctxMenu, setCtxMenu] = useState<{
-    card: StudyCard | null;
+    card: null | StudyCard;
     open: boolean;
     position: { x: number; y: number } | null;
   }>({ card: null, open: false, position: null });
@@ -279,11 +279,11 @@ export function HomePage() {
       cardId: newCard.id,
       id: createId(),
       snapshot: {
-        deck: newCard.deck,
-        noteType: newCard.noteType,
-        front: newCard.front,
         back: newCard.back,
+        deck: newCard.deck,
         fieldValues: {},
+        front: newCard.front,
+        noteType: newCard.noteType,
         tags: [],
       },
       timestamp: now,
@@ -325,11 +325,11 @@ export function HomePage() {
         cardId: created.id,
         id: createId(),
         snapshot: {
-          deck: created.deck,
-          noteType: created.noteType,
-          front: created.front,
           back: created.back,
+          deck: created.deck,
           fieldValues,
+          front: created.front,
+          noteType: created.noteType,
           tags,
         },
         timestamp: now,
@@ -364,11 +364,11 @@ export function HomePage() {
       cardId: updated.id,
       id: createId(),
       snapshot: {
-        deck: updated.deck,
-        noteType: updated.noteType,
-        front: updated.front,
         back: updated.back,
+        deck: updated.deck,
         fieldValues,
+        front: updated.front,
+        noteType: updated.noteType,
         tags,
       },
       timestamp: now,
@@ -453,11 +453,11 @@ export function HomePage() {
       cardId: copy.id,
       id: createId(),
       snapshot: {
-        deck: copy.deck,
-        noteType: copy.noteType,
-        front: copy.front,
         back: copy.back,
+        deck: copy.deck,
         fieldValues: copy.fieldValues,
+        front: copy.front,
+        noteType: copy.noteType,
         tags: [...copy.tags],
       },
       timestamp: now,
@@ -541,11 +541,11 @@ export function HomePage() {
       cardId: restoredCard.id,
       id: createId(),
       snapshot: {
-        deck: restoredCard.deck,
-        noteType: restoredCard.noteType,
-        front: restoredCard.front,
         back: restoredCard.back,
+        deck: restoredCard.deck,
         fieldValues: restoredCard.fieldValues,
+        front: restoredCard.front,
+        noteType: restoredCard.noteType,
         tags: [...restoredCard.tags],
       },
       timestamp: now,
@@ -755,12 +755,12 @@ export function HomePage() {
       media: [],
       noteTypes: [],
       settings: {
-        packageName: "anki-package-creator",
         defaultDeck: "Geral",
-        lastBackupAt: null,
         enableTypst: false,
-        typstHeader: DEFAULT_TYPST_HEADER,
+        lastBackupAt: null,
+        packageName: "anki-package-creator",
         previewCss: "",
+        typstHeader: DEFAULT_TYPST_HEADER,
       },
       version: 1,
     };
@@ -909,7 +909,7 @@ export function HomePage() {
     label: string,
     el: HTMLTextAreaElement,
     target:
-      | { field: "front" | "back"; kind: "builtin" }
+      | { field: "back" | "front"; kind: "builtin" }
       | { fieldName: string; index: number; kind: "custom" },
   ) {
     activeEditorRef.current = {
@@ -932,12 +932,12 @@ export function HomePage() {
           const nextValue = `${current.slice(0, start)}${text}${current.slice(end)}`;
           return {
             ...prev,
-            front: target.index === 0 ? nextValue : prev.front,
             back: target.index === 1 ? nextValue : prev.back,
             fieldValues: {
               ...prev.fieldValues,
               [target.fieldName]: nextValue,
             },
+            front: target.index === 0 ? nextValue : prev.front,
           };
         });
         setIsDirty(true);
@@ -1452,7 +1452,7 @@ export function HomePage() {
                           media={workspace.media}
                           onChange={(html) => updateCustomField(fieldName, html, idx)}
                           onEditorFocus={(insert) => {
-                            activeEditorRef.current = { label: fieldName, insert };
+                            activeEditorRef.current = { insert, label: fieldName };
                           }}
                           placeholder={`Digite o conteúdo para ${fieldName}…`}
                           typstEnabled={workspace.settings.enableTypst}
@@ -1467,9 +1467,9 @@ export function HomePage() {
                             onChange={(e) => updateCustomField(fieldName, e.target.value, idx)}
                             onFocus={(e) =>
                               registerCodeTextarea(fieldName, e.currentTarget, {
-                                kind: "custom",
                                 fieldName,
                                 index: idx,
+                                kind: "custom",
                               })
                             }
                             placeholder={`Conteúdo para ${fieldName} (suporta HTML, MathJax e Typst)`}
@@ -1502,8 +1502,8 @@ export function HomePage() {
                       onChange={(html) => updateDraft("front", html)}
                       onEditorFocus={(insert) => {
                         activeEditorRef.current = {
-                          label: isClozeCard ? "Cloze" : "Frente",
                           insert,
+                          label: isClozeCard ? "Cloze" : "Frente",
                         };
                       }}
                       placeholder="Digite a pergunta ou clique em \(\) / \[\] para inserir MathJax…"
@@ -1582,8 +1582,8 @@ export function HomePage() {
                             isClozeCard ? "Cloze" : "Frente",
                             event.currentTarget,
                             {
-                              kind: "builtin",
                               field: "front",
+                              kind: "builtin",
                             },
                           )
                         }
@@ -1615,8 +1615,8 @@ export function HomePage() {
                       onChange={(html) => updateDraft("back", html)}
                       onEditorFocus={(insert) => {
                         activeEditorRef.current = {
-                          label: isClozeCard ? "Extra" : "Verso",
                           insert,
+                          label: isClozeCard ? "Extra" : "Verso",
                         };
                       }}
                       placeholder="Digite a resposta ou clique em \(\) / \[\] para inserir MathJax…"
@@ -1687,8 +1687,8 @@ export function HomePage() {
                             isClozeCard ? "Extra" : "Verso",
                             event.currentTarget,
                             {
-                              kind: "builtin",
                               field: "back",
+                              kind: "builtin",
                             },
                           )
                         }
@@ -1795,7 +1795,7 @@ export function HomePage() {
       {/* Menu flutuante ao segurar / botão direito no card */}
       <CardContextMenu
         cardLabel={ctxMenu.card ? stripSnippet(ctxMenu.card.front) : ""}
-        onClose={() => setCtxMenu({ open: false, card: null, position: null })}
+        onClose={() => setCtxMenu({ card: null, open: false, position: null })}
         onDelete={() => {
           if (ctxMenu.card) setDeleteTargetCard(ctxMenu.card);
         }}

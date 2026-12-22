@@ -29,7 +29,7 @@ export function NoteTypesModal({
   open,
 }: NoteTypesModalProps) {
   const [tab, setTab] = useState<ModalTab>(noteTypes.length === 0 ? "import" : "manage");
-  const [feedback, setFeedback] = useState<{ message: string; type: "ok" | "error" } | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; type: "error" | "ok" } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [pendingImports, setPendingImports] = useState<CustomNoteType[]>([]);
   const [selectedImportIds, setSelectedImportIds] = useState<Set<string>>(new Set());

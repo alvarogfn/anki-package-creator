@@ -18,12 +18,12 @@ function renderApp(initialEntries: string[] = ["/"]) {
   const router = createMemoryRouter(
     [
       {
-        Component: RootLayout,
         children: [
           { Component: HomePage, index: true },
           { Component: AboutPage, path: "sobre" },
           { Component: NotFoundPage, path: "*" },
         ],
+        Component: RootLayout,
         path: "/",
       },
     ],

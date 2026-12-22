@@ -126,7 +126,7 @@ export function tokenizeMathAndTypst(
   text: string,
   appTheme: AppTheme = getActiveAppTheme(),
 ): {
-  backgrounds: Array<{ start: number; end: number; kind: "mjx" | "typst" }>;
+  backgrounds: Array<{ end: number; kind: "mjx" | "typst"; start: number }>;
   spans: ShikiColorSpan[];
 } {
   const spans: ShikiColorSpan[] = [];

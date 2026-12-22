@@ -73,7 +73,7 @@ function processClozeInTypst(
   code: string,
   mode: TypstMode,
   clozeMode: TypstClozeMode,
-): { clozeIndex: string | null; code: string } {
+): { clozeIndex: null | string; code: string } {
   CLOZE_REGEX.lastIndex = 0;
   let firstClozeIndex: null | string = null;
 
@@ -262,7 +262,7 @@ export async function compileTypstToSvg(
   mode: TypstMode,
   typstHeader: string = DEFAULT_TYPST_HEADER,
   options?: { clozeMode?: TypstClozeMode; forAnki?: boolean },
-): Promise<{ clozeIndex: string | null; svgHtml: string }> {
+): Promise<{ clozeIndex: null | string; svgHtml: string }> {
   const clozeMode = options?.clozeMode ?? "plain";
   const forAnki = options?.forAnki ?? false;
   const rawClean = htmlToTypstSource(code);
