@@ -4,10 +4,10 @@ import { Modal } from "components/modal";
 import { ShikiCodeEditor } from "components/shiki-code-editor";
 
 interface PreviewCssModalProps {
-  open: boolean;
   onOpenChange: (open: boolean) => void;
-  previewCss: string;
   onSaveCss: (nextCss: string) => void;
+  open: boolean;
+  previewCss: string;
 }
 
 const EXAMPLE_PLACEHOLDER = `/* Exemplo de CSS do seu tipo de nota Anki */
@@ -24,55 +24,55 @@ const EXAMPLE_PLACEHOLDER = `/* Exemplo de CSS do seu tipo de nota Anki */
 
 const PREVIEW_SELECTORS = [
   {
-    selector: ".card",
     desc: "Container geral do card (mapeado para .card-preview-content)",
+    selector: ".card",
   },
   {
-    selector: ".card-preview-content",
     desc: "Área direta do conteúdo renderizado no preview",
+    selector: ".card-preview-content",
   },
   {
-    selector: ".mjx-block",
     desc: "Bloco de equação MathJax (\\[ ... \\])",
+    selector: ".mjx-block",
   },
   {
-    selector: ".mjx-inline",
     desc: "Equação MathJax inline (\\( ... \\))",
+    selector: ".mjx-inline",
   },
   {
-    selector: ".mjx-error",
     desc: "Aviso exibido quando há erro de sintaxe LaTeX",
+    selector: ".mjx-error",
   },
   {
-    selector: ".typst-block",
     desc: "Bloco matemático ($ ... $) ou documento Typst ($$ ... $$)",
+    selector: ".typst-block",
   },
   {
-    selector: ".typst-inline",
     desc: "Fórmula Typst inline ($math$)",
+    selector: ".typst-inline",
   },
   {
-    selector: ".cloze-blank",
     desc: "Omissão [...] ou [dica] no modo Omissão",
+    selector: ".cloze-blank",
   },
   {
-    selector: ".cloze-answer",
     desc: "Resposta revelada no modo Resposta",
+    selector: ".cloze-answer",
   },
   {
-    selector: "img, video",
     desc: "Imagens, GIFs e vídeos inseridos via [[media:...]]",
+    selector: "img, video",
   },
 ] as const;
 
 export function PreviewCssModal({
-  open,
   onOpenChange,
-  previewCss,
   onSaveCss,
+  open,
+  previewCss,
 }: PreviewCssModalProps) {
   const [draft, setDraft] = useState(previewCss);
-  const [copiedSelector, setCopiedSelector] = useState<string | null>(null);
+  const [copiedSelector, setCopiedSelector] = useState<null | string>(null);
   const isDirty = draft !== previewCss;
 
   useEffect(() => {
@@ -95,7 +95,7 @@ export function PreviewCssModal({
 
   return (
     <Modal
-      open={open}
+      description="Cole estilos CSS do seu tipo de card (ou de arquivos de collection.media) para simular exatamente como o card será exibido no Anki."
       onOpenChange={(next) => {
         if (next) {
           setDraft(previewCss);
@@ -104,16 +104,16 @@ export function PreviewCssModal({
         }
         onOpenChange(next);
       }}
-      title="Estilos CSS do preview"
-      description="Cole estilos CSS do seu tipo de card (ou de arquivos de collection.media) para simular exatamente como o card será exibido no Anki."
+      open={open}
       size="lg"
+      title="Estilos CSS do preview"
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
-              htmlFor="preview-css-editor"
               className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+              htmlFor="preview-css-editor"
             >
               CSS aplicado ao preview
             </label>
@@ -129,11 +129,11 @@ export function PreviewCssModal({
 
           <ShikiCodeEditor
             id="preview-css-editor"
-            value={draft}
             lang="css"
-            rows={10}
-            placeholder={EXAMPLE_PLACEHOLDER}
             onChange={setDraft}
+            placeholder={EXAMPLE_PLACEHOLDER}
+            rows={10}
+            value={draft}
           />
         </div>
 
@@ -151,10 +151,10 @@ export function PreviewCssModal({
           <div className="grid gap-1.5 sm:grid-cols-2">
             {PREVIEW_SELECTORS.map((item) => (
               <button
-                key={item.selector}
-                type="button"
-                onClick={() => void handleCopySelector(item.selector)}
                 className="flex cursor-pointer flex-col items-start gap-0.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-left transition-colors hover:border-stone-300 hover:bg-stone-100"
+                key={item.selector}
+                onClick={() => void handleCopySelector(item.selector)}
+                type="button"
               >
                 <span className="flex w-full items-center justify-between gap-2">
                   <code className="font-mono text-[11px] font-semibold text-teal-800">
@@ -178,26 +178,26 @@ export function PreviewCssModal({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3">
           <button
-            type="button"
+            className="btn-secondary px-3 py-1.5 text-xs"
             disabled={!draft}
             onClick={() => {
               setDraft("");
               onSaveCss("");
             }}
-            className="btn-secondary px-3 py-1.5 text-xs"
+            type="button"
           >
             Limpar CSS
           </button>
 
           <button
-            type="button"
+            className="btn-primary px-4 py-1.5 text-xs"
             onClick={() => {
               if (isDirty) {
                 onSaveCss(draft);
               }
               onOpenChange(false);
             }}
-            className="btn-primary px-4 py-1.5 text-xs"
+            type="button"
           >
             Concluir
           </button>

@@ -5,16 +5,16 @@ import { downloadBackupJson, parseBackupFile } from "lib/backup";
 import { type BackupPayload, type WorkspaceData } from "lib/schemas";
 
 interface BackupModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  workspace: WorkspaceData;
   onBackupExported: (exportedAt: string) => void;
-  onRestoreBackup: (payload: BackupPayload, mode: "replace" | "merge") => void;
-  onResetSamples: () => void;
   onClearAll: () => void;
+  onOpenChange: (open: boolean) => void;
+  onResetSamples: () => void;
+  onRestoreBackup: (payload: BackupPayload, mode: "replace" | "merge") => void;
+  open: boolean;
+  workspace: WorkspaceData;
 }
 
-function formatDate(iso: string | null): string {
+function formatDate(iso: null | string): string {
   if (!iso) return "Nunca realizado";
   try {
     return new Intl.DateTimeFormat("pt-BR", {
@@ -27,25 +27,25 @@ function formatDate(iso: string | null): string {
 }
 
 export function BackupModal({
-  open,
-  onOpenChange,
-  workspace,
   onBackupExported,
-  onRestoreBackup,
-  onResetSamples,
   onClearAll,
+  onOpenChange,
+  onResetSamples,
+  onRestoreBackup,
+  open,
+  workspace,
 }: BackupModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
-  const [feedback, setFeedback] = useState<{ type: "ok" | "error"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; type: "ok" | "error" } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
   function handleExport() {
     const exportedAt = downloadBackupJson(workspace);
     onBackupExported(exportedAt);
     setFeedback({
-      type: "ok",
       message: "Backup JSON exportado e validado com Zod.",
+      type: "ok",
     });
   }
 
@@ -57,15 +57,15 @@ export function BackupModal({
       const payload = await parseBackupFile(file);
       onRestoreBackup(payload, importMode);
       setFeedback({
-        type: "ok",
         message: `Backup restaurado (${payload.data.cards.length} card(s), modo ${
           importMode === "merge" ? "mesclar" : "substituir"
         }).`,
+        type: "ok",
       });
     } catch (err) {
       setFeedback({
-        type: "error",
         message: err instanceof Error ? err.message : "Falha ao ler arquivo de backup.",
+        type: "error",
       });
     } finally {
       event.target.value = "";
@@ -74,15 +74,15 @@ export function BackupModal({
 
   return (
     <Modal
-      open={open}
+      description="Seus cards ficam salvos automaticamente no navegador (IndexedDB via localforage) e são validados com Zod."
       onOpenChange={(next) => {
         setConfirmClear(false);
         setFeedback(null);
         onOpenChange(next);
       }}
-      title="Segurança dos dados & Backup"
-      description="Seus cards ficam salvos automaticamente no navegador (IndexedDB via localforage) e são validados com Zod."
+      open={open}
       size="md"
+      title="Segurança dos dados & Backup"
     >
       <div className="flex flex-col gap-5">
         <dl className="m-0 grid grid-cols-3 gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-center">
@@ -114,13 +114,13 @@ export function BackupModal({
 
         {feedback ? (
           <div
-            role="status"
             className={[
               "rounded-lg border px-3.5 py-2.5 text-sm",
               feedback.type === "ok"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                 : "border-red-200 bg-red-50 text-red-900",
             ].join(" ")}
+            role="status"
           >
             {feedback.message}
           </div>
@@ -133,10 +133,10 @@ export function BackupModal({
           </p>
           <div>
             <button
-              id="btn-export-backup"
-              type="button"
-              onClick={handleExport}
               className="btn-primary"
+              id="btn-export-backup"
+              onClick={handleExport}
+              type="button"
             >
               Baixar backup JSON
             </button>
@@ -148,36 +148,36 @@ export function BackupModal({
           <div className="flex flex-wrap items-center gap-4 text-xs text-stone-700">
             <label className="inline-flex cursor-pointer items-center gap-1.5">
               <input
-                type="radio"
-                name="backup-mode"
                 checked={importMode === "merge"}
+                name="backup-mode"
                 onChange={() => setImportMode("merge")}
+                type="radio"
               />
               <span>Mesclar com cards atuais</span>
             </label>
             <label className="inline-flex cursor-pointer items-center gap-1.5">
               <input
-                type="radio"
-                name="backup-mode"
                 checked={importMode === "replace"}
+                name="backup-mode"
                 onChange={() => setImportMode("replace")}
+                type="radio"
               />
               <span>Substituir tudo</span>
             </label>
           </div>
           <input
+            accept="application/json,.json"
+            className="hidden"
+            onChange={handleFileChange}
             ref={fileInputRef}
             type="file"
-            accept="application/json,.json"
-            onChange={handleFileChange}
-            className="hidden"
           />
           <div>
             <button
-              id="btn-import-backup"
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
               className="btn-secondary"
+              id="btn-import-backup"
+              onClick={() => fileInputRef.current?.click()}
+              type="button"
             >
               Selecionar arquivo JSON
             </button>
@@ -186,12 +186,12 @@ export function BackupModal({
 
         <section className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
           <button
-            type="button"
+            className="btn-secondary px-3 py-1.5 text-xs"
             onClick={() => {
               onResetSamples();
               setFeedback({ type: "ok", message: "Cards de exemplo restaurados." });
             }}
-            className="btn-secondary px-3 py-1.5 text-xs"
+            type="button"
           >
             Restaurar exemplos
           </button>
@@ -200,29 +200,29 @@ export function BackupModal({
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-red-700">Tem certeza?</span>
               <button
-                type="button"
+                className="btn-danger px-3 py-1.5 text-xs"
                 onClick={() => {
                   onClearAll();
                   setConfirmClear(false);
                   setFeedback({ type: "ok", message: "Todos os dados locais foram limpos." });
                 }}
-                className="btn-danger px-3 py-1.5 text-xs"
+                type="button"
               >
                 Confirmar limpeza
               </button>
               <button
-                type="button"
-                onClick={() => setConfirmClear(false)}
                 className="btn-secondary px-3 py-1.5 text-xs"
+                onClick={() => setConfirmClear(false)}
+                type="button"
               >
                 Cancelar
               </button>
             </div>
           ) : (
             <button
-              type="button"
-              onClick={() => setConfirmClear(true)}
               className="btn-danger px-3 py-1.5 text-xs"
+              onClick={() => setConfirmClear(true)}
+              type="button"
             >
               Limpar dados locais
             </button>

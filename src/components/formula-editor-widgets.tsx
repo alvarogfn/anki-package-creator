@@ -10,26 +10,19 @@ import {
   onShikiReady,
 } from "lib/syntax-highlight";
 
-export type FormulaBlockKind = "mjx-block" | "typst-math-block" | "typst-doc";
+export type FormulaBlockKind = "mjx-block" | "typst-doc" | "typst-math-block";
 export type FormulaInlineKind = "mjx-inline" | "typst-inline";
 
 const BLOCK_META: Record<
   FormulaBlockKind,
-  { label: string; delims: string; lang: "latex" | "typst"; placeholder: string; accent: string }
+  { accent: string; delims: string; label: string; lang: "latex" | "typst"; placeholder: string }
 > = {
   "mjx-block": {
-    label: "MathJax",
+    accent: "mjx",
     delims: "\\[ \\]",
+    label: "MathJax",
     lang: "latex",
     placeholder: "\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}",
-    accent: "mjx",
-  },
-  "typst-math-block": {
-    label: "Typst Math",
-    delims: "$ $",
-    lang: "typst",
-    placeholder: "integral_0^1 x^2 dif x = 1/3",
-    accent: "typst",
   },
   "typst-doc": {
     label: "Typst Doc",
@@ -38,19 +31,26 @@ const BLOCK_META: Record<
     placeholder: "#cetz.canvas({\n  import cetz.draw: *\n  ...\n})",
     accent: "typst",
   },
+  "typst-math-block": {
+    label: "Typst Math",
+    delims: "$ $",
+    lang: "typst",
+    placeholder: "integral_0^1 x^2 dif x = 1/3",
+    accent: "typst",
+  },
 };
 
 const INLINE_META: Record<
   FormulaInlineKind,
-  { open: string; close: string; lang: "latex" | "typst"; accent: "mjx" | "typst" }
+  { accent: "mjx" | "typst"; close: string; lang: "latex" | "typst"; open: string }
 > = {
-  "mjx-inline": { open: "\\(", close: "\\)", lang: "latex", accent: "mjx" },
-  "typst-inline": { open: "$", close: "$", lang: "typst", accent: "typst" },
+  "mjx-inline": { accent: "mjx", close: "\\)", lang: "latex", open: "\\(" },
+  "typst-inline": { accent: "typst", close: "$", lang: "typst", open: "$" },
 };
 
 function useShikiThemeState() {
   const [shikiTick, setShikiTick] = useState(0);
-  const [theme, setTheme] = useState<"light" | "dark">(getActiveAppTheme);
+  const [theme, setTheme] = useState<"dark" | "light">(getActiveAppTheme);
 
   useEffect(() => {
     const offShiki = onShikiReady(() => setShikiTick((n) => n + 1));
@@ -69,15 +69,15 @@ interface EditableCodeNode {
 }
 
 export function FormulaBlockWidget({
-  nodeKey,
-  kind,
-  initialCode,
   autoFocus,
+  initialCode,
+  kind,
+  nodeKey,
 }: {
-  nodeKey: NodeKey;
-  kind: FormulaBlockKind;
-  initialCode: string;
   autoFocus?: boolean;
+  initialCode: string;
+  kind: FormulaBlockKind;
+  nodeKey: NodeKey;
 }) {
   const [editor] = useLexicalComposerContext();
   const [code, setCode] = useState(initialCode);
@@ -193,15 +193,7 @@ export function FormulaBlockWidget({
 
   return (
     <div
-      contentEditable={false}
-      role="group"
       aria-label={`${meta.label} (${meta.delims})`}
-      onMouseDown={(e) => e.stopPropagation()}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-          setIsFocused(false);
-        }
-      }}
       className={[
         "formula-mini-block my-1.5 overflow-hidden rounded-lg border transition-colors",
         isFocused
@@ -210,6 +202,14 @@ export function FormulaBlockWidget({
             : "formula-mini-mjx border-amber-300 bg-amber-50/20"
           : "formula-mini-idle border-stone-200/80 bg-stone-50/40 hover:border-stone-300",
       ].join(" ")}
+      contentEditable={false}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setIsFocused(false);
+        }
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
+      role="group"
     >
       {isFocused ? (
         <div className="formula-mini-header flex items-center justify-between gap-2 border-b border-stone-200/70 bg-stone-50/90 px-2.5 py-1">
@@ -230,11 +230,11 @@ export function FormulaBlockWidget({
               Shift+Enter sair
             </span>
             <button
-              type="button"
-              title="Remover bloco"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={removeNode}
               className="cursor-pointer rounded px-1.5 py-0.5 text-[11px] leading-none text-stone-400 transition-colors hover:bg-red-50 hover:text-red-700"
+              onClick={removeNode}
+              onMouseDown={(e) => e.preventDefault()}
+              title="Remover bloco"
+              type="button"
             >
               ×
             </button>
@@ -248,9 +248,9 @@ export function FormulaBlockWidget({
         )}
       >
         <pre
-          ref={preRef}
           aria-hidden="true"
           className="pointer-events-none m-0 min-h-[38px] w-full overflow-hidden whitespace-pre-wrap break-words px-3 py-2 font-mono text-[12.5px] leading-relaxed text-stone-900"
+          ref={preRef}
         >
           <code
             className={`language-${meta.lang} font-mono`}
@@ -260,26 +260,26 @@ export function FormulaBlockWidget({
           />
         </pre>
         <textarea
-          ref={textareaRef}
-          value={code}
-          rows={1}
-          spellCheck={false}
+          aria-label={`Código ${meta.label}`}
+          autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
-          autoCapitalize="off"
-          inputMode="text"
+          className="absolute inset-0 h-full w-full resize-none overflow-hidden border-0 bg-transparent px-3 py-2 font-mono text-[12.5px] leading-relaxed text-transparent caret-stone-900 outline-none placeholder:text-stone-400"
+          data-enable-grammarly="false"
           data-gramm="false"
           data-gramm_editor="false"
-          data-enable-grammarly="false"
-          aria-label={`Código ${meta.label}`}
-          placeholder={meta.placeholder}
-          onFocus={() => setIsFocused(true)}
+          inputMode="text"
           onChange={(e) => commitCode(e.target.value)}
-          onKeyDown={handleKeyDown}
           onCopy={(e) => e.stopPropagation()}
           onCut={(e) => e.stopPropagation()}
+          onFocus={() => setIsFocused(true)}
+          onKeyDown={handleKeyDown}
           onPaste={(e) => e.stopPropagation()}
-          className="absolute inset-0 h-full w-full resize-none overflow-hidden border-0 bg-transparent px-3 py-2 font-mono text-[12.5px] leading-relaxed text-transparent caret-stone-900 outline-none placeholder:text-stone-400"
+          placeholder={meta.placeholder}
+          ref={textareaRef}
+          rows={1}
+          spellCheck={false}
+          value={code}
         />
       </div>
     </div>
@@ -287,15 +287,15 @@ export function FormulaBlockWidget({
 }
 
 export function FormulaInlineWidget({
-  nodeKey,
-  kind,
-  initialCode,
   autoFocus,
+  initialCode,
+  kind,
+  nodeKey,
 }: {
-  nodeKey: NodeKey;
-  kind: FormulaInlineKind;
-  initialCode: string;
   autoFocus?: boolean;
+  initialCode: string;
+  kind: FormulaInlineKind;
+  nodeKey: NodeKey;
 }) {
   const [editor] = useLexicalComposerContext();
   const [code, setCode] = useState(initialCode);
@@ -388,8 +388,6 @@ export function FormulaInlineWidget({
 
   return (
     <span
-      contentEditable={false}
-      onMouseDown={(e) => e.stopPropagation()}
       className={[
         "formula-inline-pill mx-0.5 inline-flex max-w-full items-center rounded-md border px-1 py-0 align-baseline font-mono text-[12.5px] leading-snug transition-colors",
         isFocused
@@ -398,6 +396,8 @@ export function FormulaInlineWidget({
             : "formula-mini-mjx border-amber-300 bg-amber-50/40"
           : "formula-mini-idle border-stone-200/80 bg-stone-50/60 hover:border-stone-300",
       ].join(" ")}
+      contentEditable={false}
+      onMouseDown={(e) => e.stopPropagation()}
     >
       <span
         className={[
@@ -419,26 +419,26 @@ export function FormulaInlineWidget({
           dangerouslySetInnerHTML={{ __html: highlightedHtml }}
         />
         <input
-          ref={inputRef}
-          type="text"
-          value={code}
-          spellCheck={false}
+          aria-label={isTypst ? "Fórmula Typst inline" : "Fórmula MathJax inline"}
+          autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
-          autoCapitalize="off"
-          inputMode="text"
+          className="col-start-1 row-start-1 w-full min-w-0 border-0 bg-transparent px-0.5 font-mono text-[12.5px] text-transparent caret-stone-900 outline-none"
+          data-enable-grammarly="false"
           data-gramm="false"
           data-gramm_editor="false"
-          data-enable-grammarly="false"
-          aria-label={isTypst ? "Fórmula Typst inline" : "Fórmula MathJax inline"}
-          onFocus={() => setIsFocused(true)}
+          inputMode="text"
           onBlur={() => setIsFocused(false)}
           onChange={(e) => commitCode(e.target.value)}
-          onKeyDown={handleKeyDown}
           onCopy={(e) => e.stopPropagation()}
           onCut={(e) => e.stopPropagation()}
+          onFocus={() => setIsFocused(true)}
+          onKeyDown={handleKeyDown}
           onPaste={(e) => e.stopPropagation()}
-          className="col-start-1 row-start-1 w-full min-w-0 border-0 bg-transparent px-0.5 font-mono text-[12.5px] text-transparent caret-stone-900 outline-none"
+          ref={inputRef}
+          spellCheck={false}
+          type="text"
+          value={code}
         />
       </span>
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-type Theme = "light" | "dark";
+type Theme = "dark" | "light";
 
 const STORAGE_KEY = "apc-theme";
 
@@ -33,18 +33,18 @@ export function ThemeToggle() {
 
   return (
     <button
-      id="btn-theme-toggle"
-      type="button"
-      role="switch"
       aria-checked={isDark}
       aria-label={isDark ? "Alternar para tema claro" : "Alternar para tema escuro"}
+      className="theme-toggle-track relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full border border-stone-300 bg-stone-200 p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+      id="btn-theme-toggle"
+      onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+      role="switch"
       title={
         isDark
           ? "Tema escuro ativo — clicar para tema claro"
           : "Tema claro ativo — clicar para tema escuro"
       }
-      onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
-      className="theme-toggle-track relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full border border-stone-300 bg-stone-200 p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+      type="button"
     >
       <span
         className={[
@@ -55,26 +55,26 @@ export function ThemeToggle() {
         {isDark ? (
           <svg
             aria-hidden="true"
-            viewBox="0 0 24 24"
+            className="h-3.5 w-3.5 text-amber-400"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="h-3.5 w-3.5 text-amber-400"
+            strokeWidth="2"
+            viewBox="0 0 24 24"
           >
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
           </svg>
         ) : (
           <svg
             aria-hidden="true"
-            viewBox="0 0 24 24"
+            className="h-3.5 w-3.5 text-amber-600"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="h-3.5 w-3.5 text-amber-600"
+            strokeWidth="2"
+            viewBox="0 0 24 24"
           >
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v2" />

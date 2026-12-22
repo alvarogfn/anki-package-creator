@@ -5,17 +5,17 @@ import { ShikiCodeEditor } from "components/shiki-code-editor";
 import { DEFAULT_TYPST_HEADER } from "lib/schemas";
 
 interface TypstConfigModalProps {
-  open: boolean;
   onOpenChange: (open: boolean) => void;
-  typstHeader: string;
   onSaveHeader: (nextHeader: string) => void;
+  open: boolean;
+  typstHeader: string;
 }
 
 export function TypstConfigModal({
-  open,
   onOpenChange,
-  typstHeader,
   onSaveHeader,
+  open,
+  typstHeader,
 }: TypstConfigModalProps) {
   const [draft, setDraft] = useState(typstHeader);
   const isDirty = draft !== typstHeader;
@@ -30,7 +30,7 @@ export function TypstConfigModal({
 
   return (
     <Modal
-      open={open}
+      description="Este preâmbulo é adicionado antes de cada documento Typst ($$ ... $$) e fórmula inline. Já inclui lilaq, cetz e cetz-plot."
       onOpenChange={(next) => {
         if (next) {
           setDraft(typstHeader);
@@ -39,16 +39,16 @@ export function TypstConfigModal({
         }
         onOpenChange(next);
       }}
-      title="Configurar cabeçalho Typst"
-      description="Este preâmbulo é adicionado antes de cada documento Typst ($$ ... $$) e fórmula inline. Já inclui lilaq, cetz e cetz-plot."
+      open={open}
       size="lg"
+      title="Configurar cabeçalho Typst"
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
-              htmlFor="typst-header-editor"
               className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+              htmlFor="typst-header-editor"
             >
               Cabeçalho / Preâmbulo Typst
             </label>
@@ -64,10 +64,10 @@ export function TypstConfigModal({
 
           <ShikiCodeEditor
             id="typst-header-editor"
-            value={draft}
             lang="typst"
-            rows={12}
             onChange={setDraft}
+            rows={12}
+            value={draft}
           />
         </div>
 
@@ -85,25 +85,25 @@ export function TypstConfigModal({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3">
           <button
-            type="button"
+            className="btn-secondary px-3 py-1.5 text-xs"
             onClick={() => {
               setDraft(DEFAULT_TYPST_HEADER);
               onSaveHeader(DEFAULT_TYPST_HEADER);
             }}
-            className="btn-secondary px-3 py-1.5 text-xs"
+            type="button"
           >
             Restaurar padrão
           </button>
 
           <button
-            type="button"
+            className="btn-primary px-4 py-1.5 text-xs"
             onClick={() => {
               if (isDirty) {
                 onSaveHeader(draft);
               }
               onOpenChange(false);
             }}
-            className="btn-primary px-4 py-1.5 text-xs"
+            type="button"
           >
             Concluir
           </button>

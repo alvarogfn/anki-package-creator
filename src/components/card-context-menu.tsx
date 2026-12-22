@@ -14,29 +14,29 @@ import {
 } from "@floating-ui/react";
 
 interface CardContextMenuProps {
-  open: boolean;
-  position: { x: number; y: number } | null;
   cardLabel: string;
   onClose: () => void;
-  onDuplicate: () => void;
   onDelete: () => void;
+  onDuplicate: () => void;
+  open: boolean;
+  position: { x: number; y: number } | null;
 }
 
 export function CardContextMenu({
-  open,
-  position,
   cardLabel,
   onClose,
-  onDuplicate,
   onDelete,
+  onDuplicate,
+  open,
+  position,
 }: CardContextMenuProps) {
-  const { refs, floatingStyles, context } = useFloating({
-    open,
+  const { context, floatingStyles, refs } = useFloating({
+    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
     onOpenChange: (next) => {
       if (!next) onClose();
     },
+    open,
     placement: "right-start",
-    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   });
 
@@ -45,14 +45,14 @@ export function CardContextMenu({
     refs.setPositionReference({
       getBoundingClientRect() {
         return {
-          width: 0,
+          bottom: position.y,
           height: 0,
-          x: position.x,
-          y: position.y,
-          top: position.y,
           left: position.x,
           right: position.x,
-          bottom: position.y,
+          top: position.y,
+          width: 0,
+          x: position.x,
+          y: position.y,
         };
       },
     });
@@ -81,26 +81,26 @@ export function CardContextMenu({
           </p>
 
           <button
-            type="button"
-            role="menuitem"
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-900"
             onClick={() => {
               onDuplicate();
               onClose();
             }}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-900"
+            role="menuitem"
+            type="button"
           >
             Duplicar card
           </button>
 
           <button
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 hover:text-red-800"
             id="ctx-menu-delete-card"
-            type="button"
-            role="menuitem"
             onClick={() => {
               onDelete();
               onClose();
             }}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 hover:text-red-800"
+            role="menuitem"
+            type="button"
           >
             Deletar card
           </button>

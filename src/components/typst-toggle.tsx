@@ -23,11 +23,11 @@ interface TypstToggleProps {
 export function TypstToggle({ checked, onChange }: TypstToggleProps) {
   const [tooltipOpen, setTooltipOpen] = useState(false);
 
-  const { refs, floatingStyles, context } = useFloating({
-    open: tooltipOpen,
-    onOpenChange: setTooltipOpen,
-    placement: "bottom",
+  const { context, floatingStyles, refs } = useFloating({
     middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
+    onOpenChange: setTooltipOpen,
+    open: tooltipOpen,
+    placement: "bottom",
     whileElementsMounted: autoUpdate,
   });
 
@@ -37,7 +37,7 @@ export function TypstToggle({ checked, onChange }: TypstToggleProps) {
   const dismiss = useDismiss(context);
   const role = useRole(context, { role: "tooltip" });
 
-  const { getReferenceProps, getFloatingProps } = useInteractions([
+  const { getFloatingProps, getReferenceProps } = useInteractions([
     hover,
     click,
     focus,
@@ -50,23 +50,23 @@ export function TypstToggle({ checked, onChange }: TypstToggleProps) {
       <label
         ref={refs.setReference}
         {...getReferenceProps()}
-        htmlFor="toggle-typst"
         className={[
           "typst-toggle-pill inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
           checked
             ? "typst-toggle-active border-teal-300 bg-teal-50 text-teal-900"
             : "border-stone-200 bg-white text-stone-700 hover:bg-stone-100",
         ].join(" ")}
+        htmlFor="toggle-typst"
       >
         <input
-          id="toggle-typst"
-          type="checkbox"
           checked={checked}
+          className="h-3.5 w-3.5 cursor-pointer accent-teal-600"
+          id="toggle-typst"
           onChange={(event) => {
             onChange(event.target.checked);
             setTooltipOpen(true);
           }}
-          className="h-3.5 w-3.5 cursor-pointer accent-teal-600"
+          type="checkbox"
         />
         <span>Typst (SVG)</span>
       </label>

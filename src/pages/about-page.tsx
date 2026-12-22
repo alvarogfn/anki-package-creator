@@ -4,24 +4,24 @@ import { usePageSeo } from "lib/seo";
 
 const STACK_ITEMS = [
   {
-    name: "React 19 + Vite 8",
     detail: "Renderização 100% client-side (SPA) com TypeScript 7 e HMR instantâneo.",
+    name: "React 19 + Vite 8",
   },
   {
-    name: "React Router 8",
     detail: "Configurado em Data Mode via createBrowserRouter e RouterProvider.",
+    name: "React Router 8",
   },
   {
-    name: "UnoCSS",
     detail: "Engine CSS atômica com presetWind4, transformerDirectives e transformerVariantGroup.",
+    name: "UnoCSS",
   },
   {
-    name: "Oxlint",
     detail: "Linter rápido com plugins react, typescript e oxc configurados em .oxlintrc.json.",
+    name: "Oxlint",
   },
   {
-    name: "Oxfmt",
     detail: "Formatador compatível com Prettier configurado em .oxfmtrc.json.",
+    name: "Oxfmt",
   },
 ] as const;
 
@@ -36,10 +36,10 @@ const SCRIPTS = [
 
 export function AboutPage() {
   usePageSeo({
-    title: "Sobre o Anki Package Creator — Editor Web Anki Gratuito e Sem Anúncios",
+    canonicalPath: "/sobre",
     description:
       "Conheça a arquitetura 100% client-side do Anki Package Creator: React 19, Lexical, MathJax, Typst em SVG, IndexedDB e exportação .apkg no navegador.",
-    canonicalPath: "/sobre",
+    title: "Sobre o Anki Package Creator — Editor Web Anki Gratuito e Sem Anúncios",
   });
 
   return (
@@ -57,7 +57,7 @@ export function AboutPage() {
         <h2 className="m-0 text-lg font-semibold tracking-tight text-stone-900">Stack principal</h2>
         <dl className="m-0 divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white px-6">
           {STACK_ITEMS.map((item) => (
-            <div key={item.name} className="grid gap-1 py-4 sm:grid-cols-3 sm:gap-4">
+            <div className="grid gap-1 py-4 sm:grid-cols-3 sm:gap-4" key={item.name}>
               <dt className="text-sm font-semibold text-stone-900">{item.name}</dt>
               <dd className="m-0 text-sm text-stone-600 sm:col-span-2">{item.detail}</dd>
             </div>
@@ -71,7 +71,7 @@ export function AboutPage() {
         </h2>
         <dl className="m-0 divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white px-6">
           {SCRIPTS.map((script) => (
-            <div key={script.command} className="grid gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
+            <div className="grid gap-1 py-3.5 sm:grid-cols-3 sm:gap-4" key={script.command}>
               <dt>
                 <code className="rounded bg-stone-100 px-2 py-0.5 text-xs text-stone-900">
                   {script.command}
@@ -84,7 +84,7 @@ export function AboutPage() {
       </div>
 
       <div>
-        <Link id="link-back-home" to="/" className="btn-secondary no-underline">
+        <Link className="btn-secondary no-underline" id="link-back-home" to="/">
           Voltar ao início
         </Link>
       </div>

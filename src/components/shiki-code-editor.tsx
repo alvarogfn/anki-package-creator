@@ -9,25 +9,25 @@ import {
 
 interface ShikiCodeEditorProps {
   id?: string;
-  value: string;
   lang: "typst" | "css" | "latex";
-  rows?: number;
-  placeholder?: string;
   onChange: (value: string) => void;
+  placeholder?: string;
+  rows?: number;
+  value: string;
 }
 
 export function ShikiCodeEditor({
   id,
-  value,
   lang,
-  rows = 12,
-  placeholder,
   onChange,
+  placeholder,
+  rows = 12,
+  value,
 }: ShikiCodeEditorProps) {
   const preRef = useRef<HTMLPreElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [shikiTick, setShikiTick] = useState(0);
-  const [theme, setTheme] = useState<"light" | "dark">(getActiveAppTheme);
+  const [theme, setTheme] = useState<"dark" | "light">(getActiveAppTheme);
 
   useEffect(() => {
     const offShiki = onShikiReady(() => setShikiTick((n) => n + 1));
@@ -68,13 +68,13 @@ export function ShikiCodeEditor({
 
   return (
     <div
-      style={{ height: `${rows * 1.6 + 2}rem`, minHeight: "10rem" }}
       className="hl-code-editor relative w-full overflow-hidden rounded-xl border border-stone-200 bg-stone-50 transition-colors focus-within:border-teal-500"
+      style={{ height: `${rows * 1.6 + 2}rem`, minHeight: "10rem" }}
     >
       <pre
-        ref={preRef}
         aria-hidden="true"
         className="pointer-events-none m-0 h-full w-full overflow-hidden whitespace-pre-wrap break-words p-4 font-mono text-[13px] leading-relaxed text-stone-900"
+        ref={preRef}
       >
         <code
           className={`language-${lang} font-mono`}
@@ -82,21 +82,21 @@ export function ShikiCodeEditor({
         />
       </pre>
       <textarea
-        ref={textareaRef}
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onScroll={handleScroll}
-        onKeyDown={handleKeyDown}
-        spellCheck={false}
+        autoCapitalize="off"
         autoComplete="off"
         autoCorrect="off"
-        autoCapitalize="off"
+        className="absolute inset-0 h-full w-full resize-none overflow-auto border-0 bg-transparent p-4 font-mono text-[13px] leading-relaxed text-transparent caret-stone-900 outline-none placeholder:text-stone-400"
+        data-enable-grammarly="false"
         data-gramm="false"
         data-gramm_editor="false"
-        data-enable-grammarly="false"
+        id={id}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={handleKeyDown}
+        onScroll={handleScroll}
         placeholder={placeholder}
-        className="absolute inset-0 h-full w-full resize-none overflow-auto border-0 bg-transparent p-4 font-mono text-[13px] leading-relaxed text-transparent caret-stone-900 outline-none placeholder:text-stone-400"
+        ref={textareaRef}
+        spellCheck={false}
+        value={value}
       />
     </div>
   );

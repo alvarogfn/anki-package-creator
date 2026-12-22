@@ -16,7 +16,7 @@ export function NotFoundPage() {
         </code>
         .
       </p>
-      <Link id="link-return-home" to="/" className="btn-primary no-underline">
+      <Link className="btn-primary no-underline" id="link-return-home" to="/">
         Ir para a página inicial
       </Link>
     </section>
