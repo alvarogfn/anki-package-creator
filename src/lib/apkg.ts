@@ -6,9 +6,14 @@ import {
   extractReferencedMediaFilenames,
   loadMediaBytes,
   replaceMediaTokensForAnki,
-} from "./mediaStorage";
-import { isBuiltinNoteType, type CustomNoteType, type MediaAsset, type StudyCard } from "./schemas";
-import { hasTypst, renderTypstTokensToSvg } from "./typst";
+} from "lib/media-storage";
+import {
+  isBuiltinNoteType,
+  type CustomNoteType,
+  type MediaAsset,
+  type StudyCard,
+} from "lib/schemas";
+import { hasTypst, renderTypstTokensToSvg } from "lib/typst";
 
 let sqlPromise: Promise<SqlJsStatic> | null = null;
 

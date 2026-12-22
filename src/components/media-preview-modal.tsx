@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { formatFileSize, getMediaObjectUrl, isVideoAsset } from "../lib/mediaStorage";
-import { type MediaAsset } from "../lib/schemas";
-import { Modal } from "./Modal";
+import { Modal } from "components/modal";
+import { formatFileSize, getMediaObjectUrl, isVideoAsset } from "lib/media-storage";
+import { type MediaAsset } from "lib/schemas";
 
 interface MediaPreviewModalProps {
   asset: MediaAsset | null;

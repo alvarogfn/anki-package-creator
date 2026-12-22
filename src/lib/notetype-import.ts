@@ -1,6 +1,6 @@
-import { openAnkiCollection } from "./apkg";
-import { type CustomNoteType } from "./schemas";
-import { createId } from "./storage";
+import { openAnkiCollection } from "lib/apkg";
+import { type CustomNoteType } from "lib/schemas";
+import { createId } from "lib/storage";
 
 const textDecoder = new TextDecoder("utf-8");
 

@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 
-import { hasMathJax, renderCardHtml } from "../lib/mathjax";
+import { hasMathJax, renderCardHtml } from "lib/mathjax";
 import {
   getNoteTypeLabel,
   isBuiltinNoteType,
   type CardNoteType,
   type CustomNoteType,
-} from "../lib/schemas";
-import { renderAnkiTemplate } from "../lib/templateRenderer";
+} from "lib/schemas";
+import { renderAnkiTemplate } from "lib/template-renderer";
 
 interface CardPreviewProps {
   deck: string;

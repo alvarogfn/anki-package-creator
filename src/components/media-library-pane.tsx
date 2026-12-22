@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 
+import { MediaPreviewModal } from "components/media-preview-modal";
 import {
   buildMediaFilename,
   computeShortHash,
@@ -7,10 +8,9 @@ import {
   isVideoAsset,
   saveMediaBytes,
   splitFilename,
-} from "../lib/mediaStorage";
-import { type MediaAsset } from "../lib/schemas";
-import { createId } from "../lib/storage";
-import { MediaPreviewModal } from "./MediaPreviewModal";
+} from "lib/media-storage";
+import { type MediaAsset } from "lib/schemas";
+import { createId } from "lib/storage";
 
 interface MediaLibraryPaneProps {
   media: MediaAsset[];

@@ -8,7 +8,7 @@ import {
   highlightStandaloneCode,
   observeThemeChange,
   onShikiReady,
-} from "../lib/syntaxHighlight";
+} from "lib/syntax-highlight";
 
 export type FormulaBlockKind = "mjx-block" | "typst-math-block" | "typst-doc";
 export type FormulaInlineKind = "mjx-inline" | "typst-inline";

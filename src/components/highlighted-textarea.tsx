@@ -5,7 +5,7 @@ import {
   observeThemeChange,
   onShikiReady,
   renderHighlightedHtml,
-} from "../lib/syntaxHighlight";
+} from "lib/syntax-highlight";
 
 interface HighlightedTextareaProps {
   id?: string;

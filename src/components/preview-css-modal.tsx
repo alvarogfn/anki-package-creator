@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { Modal } from "./Modal";
-import { ShikiCodeEditor } from "./ShikiCodeEditor";
+import { Modal } from "components/modal";
+import { ShikiCodeEditor } from "components/shiki-code-editor";
 
 interface PreviewCssModalProps {
   open: boolean;

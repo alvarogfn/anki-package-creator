@@ -1,20 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { BackupModal } from "../components/BackupModal";
-import { CardContextMenu } from "../components/CardContextMenu";
-import { FieldPreviewBox } from "../components/FieldPreviewBox";
-import { HighlightedTextarea } from "../components/HighlightedTextarea";
-import { HistoryModal } from "../components/HistoryModal";
-import { LexicalFieldEditor } from "../components/LexicalFieldEditor";
-import { MediaLibraryPane } from "../components/MediaLibraryPane";
-import { Modal } from "../components/Modal";
-import { NoteTypesModal } from "../components/NoteTypesModal";
-import { PreviewCssModal } from "../components/PreviewCssModal";
-import { TypstConfigModal } from "../components/TypstConfigModal";
-import { TypstToggle } from "../components/TypstToggle";
-import { exportCardsToApkg } from "../lib/apkg";
-import { hasMathJax } from "../lib/mathjax";
-import { deleteMediaBytes } from "../lib/mediaStorage";
+import { BackupModal } from "components/backup-modal";
+import { CardContextMenu } from "components/card-context-menu";
+import { FieldPreviewBox } from "components/field-preview-box";
+import { HighlightedTextarea } from "components/highlighted-textarea";
+import { HistoryModal } from "components/history-modal";
+import { LexicalFieldEditor } from "components/lexical-field-editor";
+import { MediaLibraryPane } from "components/media-library-pane";
+import { Modal } from "components/modal";
+import { NoteTypesModal } from "components/note-types-modal";
+import { PreviewCssModal } from "components/preview-css-modal";
+import { TypstConfigModal } from "components/typst-config-modal";
+import { TypstToggle } from "components/typst-toggle";
+import { exportCardsToApkg } from "lib/apkg";
+import { hasMathJax } from "lib/mathjax";
+import { deleteMediaBytes } from "lib/media-storage";
 import {
   DEFAULT_TYPST_HEADER,
   getCardDisplayId,
@@ -27,15 +27,15 @@ import {
   type MediaAsset,
   type StudyCard,
   type WorkspaceData,
-} from "../lib/schemas";
-import { usePageSeo } from "../lib/seo";
+} from "lib/schemas";
+import { usePageSeo } from "lib/seo";
 import {
   clearWorkspaceStorage,
   createId,
   createSeedWorkspace,
   loadWorkspace,
   saveWorkspace,
-} from "../lib/storage";
+} from "lib/storage";
 
 interface DraftState {
   deck: string;

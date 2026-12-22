@@ -3,16 +3,16 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { RootLayout } from "layouts/RootLayout";
+import { RootLayout } from "layouts/root-layout";
 import {
   clearWorkspaceStorage,
   createSeedWorkspace,
   loadWorkspace,
   saveWorkspace,
 } from "lib/storage";
-import { AboutPage } from "pages/AboutPage";
-import { HomePage } from "pages/HomePage";
-import { NotFoundPage } from "pages/NotFoundPage";
+import { AboutPage } from "pages/about-page";
+import { HomePage } from "pages/home-page";
+import { NotFoundPage } from "pages/not-found-page";
 
 function renderApp(initialEntries: string[] = ["/"]) {
   const router = createMemoryRouter(

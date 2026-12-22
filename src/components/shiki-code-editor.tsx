@@ -5,7 +5,7 @@ import {
   highlightStandaloneCode,
   observeThemeChange,
   onShikiReady,
-} from "../lib/syntaxHighlight";
+} from "lib/syntax-highlight";
 
 interface ShikiCodeEditorProps {
   id?: string;

@@ -26,14 +26,6 @@ import {
   type TextFormatType,
 } from "lexical";
 
-import { isVideoAsset } from "../lib/mediaStorage";
-import { type MediaAsset } from "../lib/schemas";
-import {
-  clearEditorCssHighlights,
-  observeThemeChange,
-  onShikiReady,
-  updateEditorCssHighlights,
-} from "../lib/syntaxHighlight";
 import {
   $createFormulaBlockNode,
   $createFormulaInlineNode,
@@ -41,7 +33,15 @@ import {
   FormulaInlineNode,
   type FormulaBlockKind,
   type FormulaInlineKind,
-} from "./FormulaEditorNodes";
+} from "components/formula-editor-nodes";
+import { isVideoAsset } from "lib/media-storage";
+import { type MediaAsset } from "lib/schemas";
+import {
+  clearEditorCssHighlights,
+  observeThemeChange,
+  onShikiReady,
+  updateEditorCssHighlights,
+} from "lib/syntax-highlight";
 
 interface LexicalFieldEditorProps {
   id: string;
