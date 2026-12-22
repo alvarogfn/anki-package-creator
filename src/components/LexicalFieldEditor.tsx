@@ -8,6 +8,7 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { $patchStyleText } from "@lexical/selection";
 import {
+  $createParagraphNode,
   $createRangeSelection,
   $createTextNode,
   $getRoot,
@@ -18,6 +19,7 @@ import {
   COMMAND_PRIORITY_LOW,
   FOCUS_COMMAND,
   FORMAT_TEXT_COMMAND,
+  TextNode,
   type EditorState,
   type TextFormatType,
 } from "lexical";
@@ -30,6 +32,14 @@ import {
   onShikiReady,
   updateEditorCssHighlights,
 } from "../lib/syntaxHighlight";
+import {
+  $createFormulaBlockNode,
+  $createFormulaInlineNode,
+  FormulaBlockNode,
+  FormulaInlineNode,
+  type FormulaBlockKind,
+  type FormulaInlineKind,
+} from "./FormulaEditorNodes";
 
 interface LexicalFieldEditorProps {
   id: string;
@@ -50,6 +60,47 @@ const COLOR_SWATCHES = [
   "#2563eb", // blue-600
   "#7c3aed", // violet-600
 ] as const;
+
+const HYDRATE_FORMULA_REGEX =
+  /(?:<p\b[^>]*>\s*\$\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\$\s*<\/p>|\$\$([\s\S]+?)\$\$|<p\b[^>]*>\s*\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\s*<\/p>|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?!\$)([^$]+?)(?<!\$)\$)/gi;
+
+function htmlFragmentToCode(raw: string): string {
+  const withNewlines = raw
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>\s*<p\b[^>]*>/gi, "\n")
+    .replace(/<\/div>\s*<div\b[^>]*>/gi, "\n")
+    .replace(/<\/?(?:p|div|span|b|strong|i|em|u|s|code|pre)\b[^>]*>/gi, "");
+  const doc = new DOMParser().parseFromString(`<pre>${withNewlines}</pre>`, "text/html");
+  return (doc.body.textContent ?? withNewlines).replace(/\u00a0/g, " ").trim();
+}
+
+function appendHtmlChunk(
+  editor: Parameters<typeof $generateNodesFromDOM>[0],
+  chunk: string,
+  targetParagraph: { current: ReturnType<typeof $createParagraphNode> | null },
+) {
+  if (!chunk.trim()) return;
+  const htmlInput =
+    chunk.includes("<p") || chunk.includes("<div")
+      ? chunk
+      : `<p>${chunk.replace(/\n/g, "<br>")}</p>`;
+  const dom = new DOMParser().parseFromString(htmlInput, "text/html");
+  const nodes = $generateNodesFromDOM(editor, dom);
+  const root = $getRoot();
+
+  for (const node of nodes) {
+    if (node.getType() === "paragraph" || node instanceof FormulaBlockNode) {
+      root.append(node);
+      targetParagraph.current = null;
+    } else {
+      if (!targetParagraph.current) {
+        targetParagraph.current = $createParagraphNode();
+        root.append(targetParagraph.current);
+      }
+      targetParagraph.current.append(node);
+    }
+  }
+}
 
 function SyncExternalValuePlugin({
   value,
@@ -75,18 +126,172 @@ function SyncExternalValuePlugin({
           return;
         }
 
-        const parser = new DOMParser();
         const htmlInput =
           value.includes("<p") || value.includes("<div")
             ? value
             : `<p>${value.replace(/\n/g, "<br>")}</p>`;
-        const dom = parser.parseFromString(htmlInput, "text/html");
-        const nodes = $generateNodesFromDOM(editor, dom);
-        $insertNodes(nodes);
+
+        HYDRATE_FORMULA_REGEX.lastIndex = 0;
+        let cursor = 0;
+        let match: RegExpExecArray | null;
+        const targetParagraph: { current: ReturnType<typeof $createParagraphNode> | null } = {
+          current: null,
+        };
+
+        while ((match = HYDRATE_FORMULA_REGEX.exec(htmlInput)) !== null) {
+          const before = htmlInput.slice(cursor, match.index);
+          appendHtmlChunk(editor, before, targetParagraph);
+
+          const htmlTypstDoc = match[1];
+          const inlineTypstDoc = match[2];
+          const htmlTypstMath = match[3];
+          const mjxBlock = match[4];
+          const mjxInline = match[5];
+          const singleDollar = match[6];
+
+          if (htmlTypstDoc !== undefined || inlineTypstDoc !== undefined) {
+            const code = htmlFragmentToCode(htmlTypstDoc ?? inlineTypstDoc ?? "");
+            root.append($createFormulaBlockNode("typst-doc", code, false));
+            targetParagraph.current = null;
+          } else if (htmlTypstMath !== undefined) {
+            root.append(
+              $createFormulaBlockNode("typst-math-block", htmlFragmentToCode(htmlTypstMath), false),
+            );
+            targetParagraph.current = null;
+          } else if (mjxBlock !== undefined) {
+            root.append($createFormulaBlockNode("mjx-block", htmlFragmentToCode(mjxBlock), false));
+            targetParagraph.current = null;
+          } else if (mjxInline !== undefined) {
+            if (!targetParagraph.current) {
+              targetParagraph.current = $createParagraphNode();
+              root.append(targetParagraph.current);
+            }
+            targetParagraph.current.append(
+              $createFormulaInlineNode("mjx-inline", htmlFragmentToCode(mjxInline), false),
+            );
+          } else if (singleDollar !== undefined) {
+            const isBlock =
+              /<(?:br|\/p|p\b|\/div|div\b)/i.test(singleDollar) ||
+              singleDollar.includes("\n") ||
+              (/^\s/.test(singleDollar) && /\s$/.test(singleDollar));
+            if (isBlock) {
+              root.append(
+                $createFormulaBlockNode(
+                  "typst-math-block",
+                  htmlFragmentToCode(singleDollar),
+                  false,
+                ),
+              );
+              targetParagraph.current = null;
+            } else {
+              if (!targetParagraph.current) {
+                targetParagraph.current = $createParagraphNode();
+                root.append(targetParagraph.current);
+              }
+              targetParagraph.current.append(
+                $createFormulaInlineNode("typst-inline", htmlFragmentToCode(singleDollar), false),
+              );
+            }
+          }
+
+          cursor = match.index + match[0].length;
+        }
+
+        if (cursor < htmlInput.length) {
+          appendHtmlChunk(editor, htmlInput.slice(cursor), targetParagraph);
+        }
       },
       { tag: "external-sync" },
     );
   }, [editor, lastEmittedRef, value]);
+
+  return null;
+}
+
+const INLINE_TRIGGER_PATTERNS: Array<{
+  regex: RegExp;
+  create: (code: string) => FormulaBlockNode | FormulaInlineNode;
+}> = [
+  {
+    regex: /\$\$([^$]+)\$\$$/,
+    create: (code) => $createFormulaBlockNode("typst-doc", code.trim(), true),
+  },
+  {
+    regex: /\\\[([^\]]+)\\\]$/,
+    create: (code) => $createFormulaBlockNode("mjx-block", code.trim(), true),
+  },
+  {
+    regex: /\\\(([^)]+)\\\)$/,
+    create: (code) => $createFormulaInlineNode("mjx-inline", code, true),
+  },
+  {
+    regex: /\$(?!\$)([^$]+)\$$/,
+    create: (code) =>
+      /^\s/.test(code) && /\s$/.test(code)
+        ? $createFormulaBlockNode("typst-math-block", code.trim(), true)
+        : $createFormulaInlineNode("typst-inline", code, true),
+  },
+];
+
+function AutoConvertFormulaPlugin() {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    return editor.registerNodeTransform(TextNode, (textNode) => {
+      if (!textNode.isSimpleText()) return;
+      const text = textNode.getTextContent();
+
+      for (const pattern of INLINE_TRIGGER_PATTERNS) {
+        const match = pattern.regex.exec(text);
+        if (!match || match.index === undefined) continue;
+
+        const inner = match[1] ?? "";
+        if (!inner.length) continue;
+
+        const start = match.index;
+        const end = start + match[0].length;
+        const before = text.slice(0, start);
+        const after = text.slice(end);
+        const formulaNode = pattern.create(inner);
+
+        if (formulaNode instanceof FormulaBlockNode) {
+          const parent = textNode.getParent();
+          if (before) {
+            textNode.setTextContent(before);
+            if (parent) {
+              parent.insertAfter(formulaNode);
+              if (after) {
+                const afterPara = $createParagraphNode();
+                afterPara.append($createTextNode(after));
+                formulaNode.insertAfter(afterPara);
+              }
+            }
+          } else if (parent && parent.getChildrenSize() === 1) {
+            parent.replace(formulaNode);
+            if (after) {
+              const afterPara = $createParagraphNode();
+              afterPara.append($createTextNode(after));
+              formulaNode.insertAfter(afterPara);
+            }
+          } else if (parent) {
+            textNode.remove();
+            parent.insertAfter(formulaNode);
+          }
+        } else {
+          if (before) {
+            textNode.setTextContent(before);
+            textNode.insertAfter(formulaNode);
+          } else {
+            textNode.replace(formulaNode);
+          }
+          if (after) {
+            formulaNode.insertAfter($createTextNode(after));
+          }
+        }
+        return;
+      }
+    });
+  }, [editor]);
 
   return null;
 }
@@ -365,6 +570,30 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
     editor.focus();
   }
 
+  function insertFormulaInline(kind: FormulaInlineKind) {
+    editor.update(() => {
+      const selection = $getSelection();
+      const selectedText = $isRangeSelection(selection) ? selection.getTextContent() : "";
+      const node = $createFormulaInlineNode(kind, selectedText, true);
+      if ($isRangeSelection(selection)) {
+        selection.insertNodes([node]);
+      } else {
+        const para = $createParagraphNode();
+        para.append(node);
+        $getRoot().append(para);
+      }
+    });
+  }
+
+  function insertFormulaBlock(kind: FormulaBlockKind) {
+    editor.update(() => {
+      const selection = $getSelection();
+      const selectedText = $isRangeSelection(selection) ? selection.getTextContent() : "";
+      const node = $createFormulaBlockNode(kind, selectedText, true);
+      $insertNodes([node]);
+    });
+  }
+
   function insertMediaToken(filename: string) {
     const token = `[[media:${filename}]]`;
     editor.update(() => {
@@ -462,16 +691,18 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
 
       <button
         type="button"
-        title="Inserir bloco inline MathJax e posicionar o cursor dentro"
-        onClick={() => wrapWithDelimiters("\\(", "\\)")}
+        title="Inserir caixa inline MathJax (\(...\))"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => insertFormulaInline("mjx-inline")}
         className="toolbar-chip font-mono text-xs"
       >
         {"\\(\\)"}
       </button>
       <button
         type="button"
-        title="Inserir bloco display MathJax e posicionar o cursor dentro"
-        onClick={() => wrapWithDelimiters("\\[", "\\]")}
+        title="Inserir bloco MathJax (\[...\])"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => insertFormulaBlock("mjx-block")}
         className="toolbar-chip font-mono text-xs"
       >
         {"\\[\\]"}
@@ -481,8 +712,9 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
         <>
           <button
             type="button"
-            title="Inserir fórmula Typst inline ($math$)"
-            onClick={() => wrapWithDelimiters("$", "$")}
+            title="Inserir caixa inline Typst ($math$)"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => insertFormulaInline("typst-inline")}
             className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
           >
             {"$"}
@@ -490,15 +722,17 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
           <button
             type="button"
             title="Inserir bloco matemático Typst ($ math $)"
-            onClick={() => wrapWithDelimiters("$ ", " $")}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => insertFormulaBlock("typst-math-block")}
             className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
           >
             {"$ $"}
           </button>
           <button
             type="button"
-            title="Inserir documento Typst ($$ ... $$)"
-            onClick={() => wrapWithDelimiters("$$\n", "\n$$")}
+            title="Inserir bloco de documento Typst ($$ ... $$)"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => insertFormulaBlock("typst-doc")}
             className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
           >
             {"$$ $$"}
@@ -568,6 +802,7 @@ export function LexicalFieldEditor({
 
   const initialConfig = {
     namespace: `apc-editor-${id}`,
+    nodes: [FormulaBlockNode, FormulaInlineNode],
     onError: (error: Error) => {
       console.error("Lexical editor error:", error);
     },
@@ -623,6 +858,7 @@ export function LexicalFieldEditor({
           <HistoryPlugin />
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
           <ActiveEditorPlugin onEditorFocus={onEditorFocus} />
+          <AutoConvertFormulaPlugin />
           <SyntaxHighlightPlugin />
           <SyncExternalValuePlugin value={value} lastEmittedRef={lastEmittedRef} />
         </LexicalComposer>

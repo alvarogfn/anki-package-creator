@@ -222,6 +222,38 @@ export function renderHighlightedHtml(
   return html;
 }
 
+/**
+ * Highlights raw inner formula/document code directly with Shiki (latex or typst).
+ * Used inside Lexical FormulaBlockNode / FormulaInlineNode mini-editor boxes.
+ */
+export function highlightStandaloneCode(
+  code: string,
+  lang: "latex" | "typst",
+  appTheme: AppTheme = getActiveAppTheme(),
+): string {
+  const hl = highlighterInstance;
+  if (!hl || !code) {
+    return escapeHtml(code) + (code.endsWith("\n") ? " " : "");
+  }
+
+  const shikiTheme = SHIKI_THEMES[appTheme];
+  const result = hl.codeToTokens(code, { lang, theme: shikiTheme });
+  const lines = result.tokens.map((line) =>
+    line
+      .map((tok) => {
+        if (!tok.content) return "";
+        if (!tok.color) return escapeHtml(tok.content);
+        const styles = [`color:${tok.color.toLowerCase()}`];
+        if (tok.fontStyle && (tok.fontStyle & 2) !== 0) styles.push("font-weight:600");
+        if (tok.fontStyle && (tok.fontStyle & 1) !== 0) styles.push("font-style:italic");
+        return `<span style="${styles.join(";")}">${escapeHtml(tok.content)}</span>`;
+      })
+      .join(""),
+  );
+
+  return lines.join("\n") + (code.endsWith("\n") ? " " : "");
+}
+
 /* ============================================================================
    CSS Custom Highlight API for Lexical (zero DOM mutation, zero .apkg pollution)
    ============================================================================ */
