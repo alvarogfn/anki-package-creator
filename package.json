@@ -47,6 +47,7 @@
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint-plugin-perfectionist": "^5.14.0",
+    "lefthook": "^2.3.3",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "playwright": "^1.66.1",
