@@ -62,17 +62,6 @@ Classes do UnoCSS **não existem** dentro do Anki. O HTML gerado para exportaç�
 marcação semântica limpa (`<b>`, `<em>`, `<span style="color: ...; background-color: ...">`, SVGs
 e referências de mídia), sem classes utilitárias nem estilos de layout do editor.
 
-## Sanitização de exports do Google Stitch
-
-Ao traduzir designs ou snippets do Google Stitch para o projeto:
-
-1. **Prefira a escala do `presetWind4` e `rem`**: converta `px` arbitrários (`valor_px / 16`) e
-   alinhe ao utilitário mais próximo.
-2. **Consolide cores**: mapeie hexadecimais próximos para a paleta `stone`/`amber`/`red` já usada
-   no projeto, garantindo suporte a tema claro e escuro.
-3. **Encapsule padrões repetidos**: se um conjunto de classes define um padrão de UI reutilizável,
-   extraia para componente em `src/components/`.
-
 ## Tipografia
 
 As variáveis tipográficas ficam em [`src/index.css`](../src/index.css):

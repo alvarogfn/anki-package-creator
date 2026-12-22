@@ -49,7 +49,9 @@ Princípios do Testing Library:
 - Prefira `getByRole` / `getByText` / `getByLabelText` a testar estado interno.
 - Use `user-event` em vez de disparar eventos sintéticos à mão.
 - Evite medir CSS individual (`getComputedStyle`, cores, bordas, classes utilitárias) em specs de
-  comportamento.
+  comportamento — a regra `anki-package-creator/no-computed-style` em
+  [`oxlint.config.ts`](../oxlint.config.ts) bloqueia `getComputedStyle` automaticamente em
+  `*.spec.*` e `*.test.*`.
 
 ## Acessibilidade
 
@@ -89,6 +91,9 @@ npm run build
 ```
 
 ## Ordem e CI
+
+O pipeline em [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) executa essa verificação em
+PRs e pushes para `main`:
 
 1. **Análise estática** — `fmt:check`, `lint`, `typecheck`, `build`.
 2. **Unitários e de componente** — feedback mais rápido.

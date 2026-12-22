@@ -93,9 +93,9 @@ anteriores.
 
 ## Substitutos corretos
 
-| Necessidade                                     | O que fazer no lugar do comentário                                          |
-| ----------------------------------------------- | --------------------------------------------------------------------------- |
-| Explicar o que um bloco de JSX faz              | Extrair para um componente nomeado (`CardListPane`, `MediaLibraryPane`).    |
-| Explicar uma condição ou cálculo complexo       | Extrair para função pura em `src/lib/` ou constante nomeada.                |
-| Documentar comportamento esperado e edge cases  | Escrever casos de teste descritivos (`*.spec.ts` / `*.spec.tsx`), se ativo. |
-| Documentar contrato de utilitário compartilhado | Usar JSDoc conciso com `@param`, `@returns` e `@throws`.                    |
+| Necessidade                                     | O que fazer no lugar do comentário                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------ |
+| Explicar o que um bloco de JSX faz              | Extrair para um componente nomeado (`CardListPane`, `MediaLibraryPane`). |
+| Explicar uma condição ou cálculo complexo       | Extrair para função pura em `src/lib/` ou constante nomeada.             |
+| Documentar comportamento esperado e edge cases  | Escrever casos de teste descritivos (`*.spec.ts` / `*.spec.tsx`).        |
+| Documentar contrato de utilitário compartilhado | Usar JSDoc conciso com `@param`, `@returns` e `@throws`.                 |

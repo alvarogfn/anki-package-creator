@@ -106,14 +106,14 @@ Não reimplemente comportamento que já possui dependência no [`package.json`](
 O projeto é uma **SPA 100% client-side** (Vite + `createBrowserRouter`, hospedada no GitHub Pages),
 sem SSR. Ainda assim, mantenha acesso a APIs de navegador (`window`, `document`, `navigator`,
 `localStorage`, `localforage`) isolado em hooks, event handlers, `useEffect` ou módulos de
-`src/lib/`, para facilitar manutenção e futuros testes.
+`src/lib/`, para facilitar manutenção e testes.
 
 ## Contrato Fail-Safe dos hooks
 
 Hook de dados não lança: devolve sempre o mesmo shape, com erro como estado.
 
 ```tsx
-import type { StudyCard } from "../lib/schemas";
+import type { StudyCard } from "lib/schemas";
 
 export interface UseWorkspaceCardsResult {
   readonly data: StudyCard[] | null;
@@ -139,7 +139,7 @@ handlers estáveis com `useCallback`.
 ```tsx
 import type { ReactNode } from "react";
 
-import type { StudyCard } from "../lib/schemas";
+import type { StudyCard } from "lib/schemas";
 
 export interface CardListItemProps {
   readonly card: StudyCard;
@@ -198,8 +198,8 @@ necessários.
 ## Textos
 
 Hoje o projeto **não** usa `i18next`/`useTranslation`: toda a interface está diretamente em
-português (`pt-BR`). Caso internacionalização seja adicionada no futuro, este guia deve ser
-atualizado com o padrão adotado.
+português (`pt-BR`). Caso internacionalização seja adicionada no futuro, siga o padrão de
+[`docs/i18n.md`](./i18n.md).
 
 ## Código
 

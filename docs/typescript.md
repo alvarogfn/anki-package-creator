@@ -18,7 +18,8 @@ Neste projeto, a validação estrutural principal fica em [`src/lib/schemas.ts`]
 com **Zod** (`CardSchema`, `CustomNoteTypeSchema`, `MediaAssetSchema`, etc.):
 
 ```ts
-import { CardSchema, type StudyCard } from "./schemas";
+import type { StudyCard } from "./schemas";
+import { CardSchema } from "./schemas";
 
 const parseCard = (raw: unknown): StudyCard | null => {
   const result = CardSchema.safeParse(raw);
@@ -55,11 +56,11 @@ o retorno é `null`/`undefined` e quem chamou trata o caso.
 Com `verbatimModuleSyntax: true`, tipo não viaja no import de valor:
 
 ```ts
-// ✗ o tipo some no emit e sobra import sem binding de runtime
-import { StudyCard, formatCardPreview } from "../lib/cards";
-// ✓
-import { formatCardPreview } from "../lib/cards";
 import type { StudyCard } from "../lib/schemas";
+// ✗ o tipo some no emit e sobra import sem binding de runtime
+import { StudyCard, loadWorkspace } from "../lib/storage";
+// ✓
+import { loadWorkspace } from "../lib/storage";
 ```
 
 Com `moduleDetection: "force"`, cada arquivo é tratado como módulo isolado e precisa fazer sentido
@@ -137,5 +138,6 @@ O `tsconfig.json` raiz orquestra duas referências isoladas:
 - `tsconfig.node.json` — configurações de build/tooling (`vite.config.ts`, `uno.config.ts`,
   `types: ["node"]`).
 
-Valide sempre os dois alvos juntos via `npm run typecheck` (`tsc -b`). Ainda não há suíte de testes
-nem `tsconfig.test.json` configurados neste repositório.
+Valide sempre os dois alvos juntos via `npm run typecheck` (`tsc -b`). O Vitest está instalado e
+configurado em [`vite.config.ts`](../vite.config.ts), mas ainda não há `tsconfig.test.json`
+separado.

@@ -83,22 +83,6 @@ equivalente no projeto.
 Se um componente de página crescer demais e não for reutilizado em outra rota, mantenha-o bem
 isolado em `src/components/` (ou, se preferir no futuro, em `src/pages/<rota>/components/`).
 
-## Protocolo de ingestão do Google Stitch
-
-Código HTML/Tailwind gerado pelo Google Stitch é apenas referência visual e **nunca deve ser colado
-diretamente em páginas ou componentes**. Ao implementar uma tela ou seção vinda do Stitch:
-
-1. **Mapeamento para componentes e estilos existentes**: substituir estilos visuais do Stitch por
-   componentes React e utilitários UnoCSS / variáveis de tema já definidos em `uno.config.ts` e
-   `src/index.css`, respeitando tema claro e escuro.
-2. **Decomposição em componentes**: quebrar o layout do Stitch em componentes reutilizáveis antes de
-   montar a página.
-3. **Deduplicação imediata**: se dois ou mais elementos compartilham estrutura HTML ou padrão
-   visual semântico (superfície, borda, sombra, padding, tipografia), extrair imediatamente para um
-   componente com variantes tipadas.
-4. **Idioma**: manter todos os textos visíveis em português (`pt-BR`) consistentes com o restante do
-   app (ainda não há `i18next` configurado).
-
 ## Limites de complexidade em páginas (`*Page.tsx`)
 
 Arquivos de página atuam como orquestradores de estado local, persistência (`localforage`),

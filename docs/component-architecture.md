@@ -7,9 +7,9 @@ Um módulo de UI saudável separa quatro preocupações:
 - **Comportamento e composição**: o componente monta a árvore, aplica props nativas e expõe callbacks.
 - **Aparência**: classes, variantes e estados ficam concentrados fora do JSX condicional (em constantes nomeadas ou módulo `styles.ts` dedicado quando o componente cresce).
 - **Contrato**: tipos públicos ficam nomeados (`interface <ComponentName>Props`) e exportados pelo arquivo principal ou `types.ts` quando houver tipos auxiliares demais.
-- **Verificação**: quando houver suíte de testes configurada neste repositório, testes de comportamento ficam ao lado do componente e testes de helpers ao lado do helper.
+- **Verificação**: testes de comportamento ficam ao lado do componente e testes de helpers ao lado do helper (ver [`docs/testing.md`](./testing.md)).
 
-Quando um arquivo passa a acumular classes longas, tipos auxiliares e lógica de renderização, quebre-o mantendo nomes previsíveis (`types.ts`, `styles.ts`, `<Componente>.tsx`). O arquivo principal deve continuar legível como um orquestrador: recebe props, resolve estilos, compõe filhos e devolve um elemento.
+Quando um arquivo passa a acumular classes longas, tipos auxiliares e lógica de renderização, quebre-o mantendo nomes previsíveis (`types.ts`, `styles.ts`, `<componente>.tsx`). O arquivo principal deve continuar legível como um orquestrador: recebe props, resolve estilos, compõe filhos e devolve um elemento.
 
 ## Variáveis semânticas, não casos concretos
 
@@ -78,7 +78,7 @@ Ao adaptar um desenho externo:
 
 ## Testes
 
-Ainda **não** há test runner configurado neste repositório. Quando uma suíte for adicionada, siga os princípios:
+O Vitest está instalado com Chromium headless e cobertura V8 (ver [`docs/testing.md`](./testing.md)). Ao escrever testes:
 
 - teste componentes por papéis, nomes acessíveis, atributos, navegação e interação;
 - teste helpers puros em `src/lib/` com tabelas de casos;
