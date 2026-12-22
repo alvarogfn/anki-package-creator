@@ -14,14 +14,24 @@
     "fmt:check": "oxfmt --check"
   },
   "dependencies": {
+    "@floating-ui/react": "^0.27.20",
+    "@lexical/html": "^0.54.0",
+    "@lexical/react": "^0.54.0",
+    "ankipack": "^0.3.2",
+    "lexical": "^0.54.0",
+    "localforage": "^1.10.0",
+    "mathjax-full": "^3.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.5"
+    "react-router": "^8.5.5",
+    "sql.js": "^1.17.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/sql.js": "^1.16.1",
     "@vitejs/plugin-react": "^6.3.1",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
