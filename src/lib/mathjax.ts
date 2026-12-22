@@ -152,6 +152,27 @@ function processCloze(input: string, mode: "question" | "answer" | "plain"): str
   });
 }
 
+function escapeTexText(text: string): string {
+  return text.replace(/([\\{}$%#&_])/g, "\\$1");
+}
+
+function processClozeInTex(expression: string, mode: "question" | "answer" | "plain"): string {
+  if (mode === "plain") {
+    return expression;
+  }
+
+  return expression.replace(
+    CLOZE_REGEX,
+    (_match, _index: string, content: string, hint?: string) => {
+      if (mode === "question") {
+        const label = hint?.trim() ? hint.trim() : "...";
+        return `{\\color{#d97706}{\\text{[${escapeTexText(label)}]}}}`;
+      }
+      return `{\\color{#059669}{${content}}}`;
+    },
+  );
+}
+
 export function renderCardHtml(
   rawContent: string,
   options?: { clozeMode?: "question" | "answer" | "plain"; disableDollarMath?: boolean },
@@ -180,7 +201,8 @@ export function renderCardHtml(
     }
 
     const token = `__MATHJAX_TOKEN_${counter++}__`;
-    const rendered = renderTexToSvg(expression, display);
+    const processedExpression = processClozeInTex(expression, clozeMode);
+    const rendered = renderTexToSvg(processedExpression, display);
     placeholders.set(
       token,
       display
