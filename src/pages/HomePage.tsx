@@ -973,6 +973,7 @@ export function HomePage() {
           <button
             id="btn-new-card"
             type="button"
+            disabled={!customNoteTypes.some((nt) => Boolean(nt.ankiId))}
             onClick={handleCreateCard}
             className="btn-secondary px-3 py-1.5 text-xs"
           >
@@ -982,7 +983,7 @@ export function HomePage() {
           <button
             id="btn-duplicate-card"
             type="button"
-            disabled={!selectedCard}
+            disabled={!selectedCard || !customNoteTypes.some((nt) => Boolean(nt.ankiId))}
             onClick={() => handleDuplicateCard()}
             className="btn-secondary px-3 py-1.5 text-xs"
           >
@@ -992,7 +993,7 @@ export function HomePage() {
           <button
             id="btn-delete-card"
             type="button"
-            disabled={!selectedCard}
+            disabled={!selectedCard || !customNoteTypes.some((nt) => Boolean(nt.ankiId))}
             onClick={() => setDeleteTargetCard(selectedCard)}
             className="btn-danger px-3 py-1.5 text-xs"
           >
@@ -1053,7 +1054,11 @@ export function HomePage() {
           <button
             id="btn-export-apkg"
             type="button"
-            disabled={isExporting || workspace.cards.length === 0}
+            disabled={
+              isExporting ||
+              workspace.cards.length === 0 ||
+              !customNoteTypes.some((nt) => Boolean(nt.ankiId))
+            }
             onClick={handleExportApkg}
             className="btn-primary px-3 py-1.5 text-xs"
           >
@@ -1061,29 +1066,6 @@ export function HomePage() {
           </button>
         </div>
       </section>
-
-      {!customNoteTypes.some((nt) => Boolean(nt.ankiId)) ? (
-        <div
-          role="region"
-          aria-label="Sincronização de tipos de nota do Anki"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800"
-        >
-          <span>
-            <strong>Evite tipos duplicados no Anki:</strong> importe um arquivo{" "}
-            <code className="font-mono">.apkg</code> ou <code className="font-mono">.colpkg</code>{" "}
-            do seu baralho para sincronizar os IDs reais dos seus tipos de nota (em vez de criar{" "}
-            <code className="font-mono">APC Básico+</code> /{" "}
-            <code className="font-mono">APC Cloze+</code>).
-          </span>
-          <button
-            type="button"
-            onClick={() => setNoteTypesOpen(true)}
-            className="btn-secondary shrink-0 px-3 py-1 text-xs"
-          >
-            Importar .apkg / .colpkg
-          </button>
-        </div>
-      ) : null}
 
       {toast ? (
         <div
@@ -1099,551 +1081,582 @@ export function HomePage() {
         </div>
       ) : null}
 
-      {/* Grid principal: sidebar sticky dividida horizontalmente (VS Code style) + editor largura total */}
-      <div className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
-        <aside
-          aria-label="Cards e biblioteca de mídia"
-          className="flex flex-col divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white p-3 shadow-xs lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]"
+      {!customNoteTypes.some((nt) => Boolean(nt.ankiId)) ? (
+        <section
+          aria-label="Importar tipos de cards"
+          className="flex min-h-[26rem] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-12 text-center shadow-xs"
         >
-          {/* Metade superior: Lista compacta de cards exibindo ID e snippet */}
-          <section
-            aria-label="Lista de cards criados"
-            className="flex min-h-0 flex-1 flex-col gap-2 pb-2.5"
+          <div className="flex flex-col gap-1.5">
+            <h2 className="m-0 text-lg font-semibold tracking-tight text-stone-900">
+              Envie um arquivo .colpkg para começar
+            </h2>
+            <p className="m-0 max-w-md text-sm text-stone-600">
+              Suba um exemplo de <code className="font-mono">.colpkg</code> (ou{" "}
+              <code className="font-mono">.apkg</code>) com seus tipos de cards para habilitar a
+              criação e edição.
+            </p>
+          </div>
+          <button
+            id="btn-required-import-colpkg"
+            type="button"
+            onClick={() => setNoteTypesOpen(true)}
+            className="btn-primary px-5 py-2.5 text-sm"
           >
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
-                Cards ({workspace.cards.length})
-              </h2>
-              <div className="flex items-center gap-0.5">
-                <button
-                  id="btn-sidebar-import-types"
-                  type="button"
-                  onClick={() => setNoteTypesOpen(true)}
-                  className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
-                >
-                  + Tipo
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCreateCard}
-                  className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-50"
-                >
-                  + Criar
-                </button>
+            Enviar .colpkg / .apkg
+          </button>
+        </section>
+      ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
+          <aside
+            aria-label="Cards e biblioteca de mídia"
+            className="flex flex-col divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white p-3 shadow-xs lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]"
+          >
+            {/* Metade superior: Lista compacta de cards exibindo ID e snippet */}
+            <section
+              aria-label="Lista de cards criados"
+              className="flex min-h-0 flex-1 flex-col gap-2 pb-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  Cards ({workspace.cards.length})
+                </h2>
+                <div className="flex items-center gap-0.5">
+                  <button
+                    id="btn-sidebar-import-types"
+                    type="button"
+                    onClick={() => setNoteTypesOpen(true)}
+                    className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
+                  >
+                    + Tipo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCreateCard}
+                    className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-50"
+                  >
+                    + Criar
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <input
-              id="card-search-input"
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Buscar cards…"
-              className="w-full rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
-            />
+              <input
+                id="card-search-input"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Buscar cards…"
+                className="w-full rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+              />
 
-            <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-0.5">
-              {filteredCards.length === 0 ? (
-                <li className="rounded-lg border border-dashed border-stone-200 p-3 text-center text-[11px] text-stone-500">
-                  Nenhum card encontrado.
-                </li>
-              ) : (
-                filteredCards.map((card) => {
-                  const isSelected = card.id === selectedCardId;
-                  const mathBadge =
-                    hasMathJax(card.front, { disableDollarMath: workspace.settings.enableTypst }) ||
-                    hasMathJax(card.back, { disableDollarMath: workspace.settings.enableTypst });
-                  const displayId = getCardDisplayId(card);
-                  return (
-                    <li key={card.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectCard(card)}
-                        onPointerDown={(event) => handleCardPointerDown(event, card)}
-                        onPointerMove={handleCardPointerMove}
-                        onPointerUp={cancelLongPress}
-                        onPointerLeave={cancelLongPress}
-                        onPointerCancel={cancelLongPress}
-                        onContextMenu={(event) => handleCardContextMenu(event, card)}
-                        className={[
-                          "flex w-full cursor-pointer select-none flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors",
-                          isSelected
-                            ? "border-stone-900 bg-stone-900 text-stone-50"
-                            : "border-stone-200 bg-stone-50/70 text-stone-900 hover:border-stone-300 hover:bg-white",
-                        ].join(" ")}
-                      >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span
-                            className={[
-                              "font-mono text-[10px] font-semibold tracking-wide",
-                              isSelected ? "text-amber-300" : "text-stone-700",
-                            ].join(" ")}
-                          >
-                            ID: {displayId}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            {mathBadge ? (
-                              <span
-                                className={[
-                                  "rounded px-1 font-mono text-[9px] font-medium",
-                                  isSelected
-                                    ? "bg-amber-500/20 text-amber-200"
-                                    : "bg-amber-50 text-amber-800",
-                                ].join(" ")}
-                              >
-                                fx
-                              </span>
-                            ) : null}
-                            <span
-                              className={[
-                                "rounded px-1 py-0.2 text-[9px]",
-                                isSelected
-                                  ? "bg-stone-700 text-stone-200"
-                                  : "bg-stone-200/80 text-stone-600",
-                              ].join(" ")}
-                            >
-                              {getNoteTypeLabel(card.noteType, customNoteTypes)}
-                            </span>
-                          </div>
-                        </div>
-
-                        <span
+              <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-0.5">
+                {filteredCards.length === 0 ? (
+                  <li className="rounded-lg border border-dashed border-stone-200 p-3 text-center text-[11px] text-stone-500">
+                    Nenhum card encontrado.
+                  </li>
+                ) : (
+                  filteredCards.map((card) => {
+                    const isSelected = card.id === selectedCardId;
+                    const mathBadge =
+                      hasMathJax(card.front, {
+                        disableDollarMath: workspace.settings.enableTypst,
+                      }) ||
+                      hasMathJax(card.back, { disableDollarMath: workspace.settings.enableTypst });
+                    const displayId = getCardDisplayId(card);
+                    return (
+                      <li key={card.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectCard(card)}
+                          onPointerDown={(event) => handleCardPointerDown(event, card)}
+                          onPointerMove={handleCardPointerMove}
+                          onPointerUp={cancelLongPress}
+                          onPointerLeave={cancelLongPress}
+                          onPointerCancel={cancelLongPress}
+                          onContextMenu={(event) => handleCardContextMenu(event, card)}
                           className={[
-                            "line-clamp-1 text-[11px] leading-snug",
-                            isSelected ? "text-stone-300" : "text-stone-500",
+                            "flex w-full cursor-pointer select-none flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors",
+                            isSelected
+                              ? "border-stone-900 bg-stone-900 text-stone-50"
+                              : "border-stone-200 bg-stone-50/70 text-stone-900 hover:border-stone-300 hover:bg-white",
                           ].join(" ")}
                         >
-                          {stripSnippet(card.front)}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })
-              )}
-            </ul>
-          </section>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span
+                              className={[
+                                "font-mono text-[10px] font-semibold tracking-wide",
+                                isSelected ? "text-amber-300" : "text-stone-700",
+                              ].join(" ")}
+                            >
+                              ID: {displayId}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {mathBadge ? (
+                                <span
+                                  className={[
+                                    "rounded px-1 font-mono text-[9px] font-medium",
+                                    isSelected
+                                      ? "bg-amber-500/20 text-amber-200"
+                                      : "bg-amber-50 text-amber-800",
+                                  ].join(" ")}
+                                >
+                                  fx
+                                </span>
+                              ) : null}
+                              <span
+                                className={[
+                                  "rounded px-1 py-0.2 text-[9px]",
+                                  isSelected
+                                    ? "bg-stone-700 text-stone-200"
+                                    : "bg-stone-200/80 text-stone-600",
+                                ].join(" ")}
+                              >
+                                {getNoteTypeLabel(card.noteType, customNoteTypes)}
+                              </span>
+                            </div>
+                          </div>
 
-          {/* Metade inferior: Biblioteca de arquivos de mídia */}
-          <MediaLibraryPane
-            media={workspace.media}
-            onUploadMedia={(assets) => void handleUploadMedia(assets)}
-            onRenameMedia={(asset, baseName, filename) =>
-              void handleRenameMedia(asset, baseName, filename)
-            }
-            onDeleteMedia={(asset) => void handleDeleteMedia(asset)}
-            onInsertMediaRef={handleInsertMediaFromSidebar}
-          />
-        </aside>
+                          <span
+                            className={[
+                              "line-clamp-1 text-[11px] leading-snug",
+                              isSelected ? "text-stone-300" : "text-stone-500",
+                            ].join(" ")}
+                          >
+                            {stripSnippet(card.front)}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            </section>
 
-        {/* Editor ocupando toda a largura restante, com preview imediatamente abaixo de cada campo */}
-        <section className="flex min-w-0 flex-col gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
-                Editor do card
-              </h2>
-              {selectedCard ? (
-                <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] font-medium text-stone-600">
-                  ID: {getCardDisplayId(selectedCard)}
-                </span>
-              ) : null}
-            </div>
-            <div
-              role="tablist"
-              aria-label="Modo de edição"
-              className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5"
-            >
-              <button
-                id="editor-mode-lexical"
-                type="button"
-                role="tab"
-                aria-selected={editorMode === "lexical"}
-                onClick={() => setEditorMode("lexical")}
-                className={[
-                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                  editorMode === "lexical"
-                    ? "bg-white text-stone-900 shadow-xs"
-                    : "text-stone-600 hover:text-stone-900",
-                ].join(" ")}
-              >
-                Lexical
-              </button>
-              <button
-                id="editor-mode-code"
-                type="button"
-                role="tab"
-                aria-selected={editorMode === "code"}
-                onClick={() => setEditorMode("code")}
-                className={[
-                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                  editorMode === "code"
-                    ? "bg-white text-stone-900 shadow-xs"
-                    : "text-stone-600 hover:text-stone-900",
-                ].join(" ")}
-              >
-                Código
-              </button>
-            </div>
-          </div>
+            {/* Metade inferior: Biblioteca de arquivos de mídia */}
+            <MediaLibraryPane
+              media={workspace.media}
+              onUploadMedia={(assets) => void handleUploadMedia(assets)}
+              onRenameMedia={(asset, baseName, filename) =>
+                void handleRenameMedia(asset, baseName, filename)
+              }
+              onDeleteMedia={(asset) => void handleDeleteMedia(asset)}
+              onInsertMediaRef={handleInsertMediaFromSidebar}
+            />
+          </aside>
 
-          <div className="grid gap-3 md:grid-cols-3">
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-stone-600">Baralho</span>
-              <input
-                id="field-deck"
-                type="text"
-                value={draft.deck}
-                onChange={(event) => updateDraft("deck", event.target.value)}
-                placeholder="Ex: Matemática::Álgebra"
-                className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-stone-600">Tipo de nota</span>
-              <select
-                id="field-note-type"
-                value={draft.noteType}
-                onChange={(event) => handleNoteTypeChange(event.target.value)}
-                className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
-              >
-                <optgroup label="Nativos">
-                  <option value="basic">Básico</option>
-                  <option value="basic_reversed">Básico + Invertido</option>
-                  <option value="cloze">Omissão (Cloze)</option>
-                </optgroup>
-                {customNoteTypes.length > 0 ? (
-                  <optgroup label="Personalizados / Importados">
-                    {customNoteTypes.map((nt) => (
-                      <option key={nt.id} value={nt.id}>
-                        {nt.name}
-                      </option>
-                    ))}
-                  </optgroup>
+          {/* Editor ocupando toda a largura restante, com preview imediatamente abaixo de cada campo */}
+          <section className="flex min-w-0 flex-col gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  Editor do card
+                </h2>
+                {selectedCard ? (
+                  <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] font-medium text-stone-600">
+                    ID: {getCardDisplayId(selectedCard)}
+                  </span>
                 ) : null}
-              </select>
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-stone-600">
-                Tags <span className="text-stone-400">(vírgula)</span>
-              </span>
-              <input
-                id="field-tags"
-                type="text"
-                value={draft.tagsInput}
-                onChange={(event) => updateDraft("tagsInput", event.target.value)}
-                placeholder="ex: cálculo, prova-1, mathjax"
-                className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
-              />
-            </label>
-          </div>
-
-          {activeCustomNoteType ? (
-            <div className="flex flex-col gap-6">
-              {activeCustomNoteType.fields.map((fieldName, idx) => {
-                const val =
-                  draft.fieldValues[fieldName] ??
-                  (idx === 0 ? draft.front : idx === 1 ? draft.back : "");
-                return (
-                  <div key={fieldName} className="flex flex-col gap-2.5">
-                    {editorMode === "lexical" ? (
-                      <LexicalFieldEditor
-                        id={`custom-field-${idx}`}
-                        label={fieldName}
-                        value={val}
-                        typstEnabled={workspace.settings.enableTypst}
-                        media={workspace.media}
-                        placeholder={`Digite o conteúdo para ${fieldName}…`}
-                        onChange={(html) => updateCustomField(fieldName, html, idx)}
-                        onEditorFocus={(insert) => {
-                          activeEditorRef.current = { label: fieldName, insert };
-                        }}
-                      />
-                    ) : (
-                      <label className="flex flex-col gap-1.5">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                          {fieldName}
-                        </span>
-                        <HighlightedTextarea
-                          value={val}
-                          onChange={(e) => updateCustomField(fieldName, e.target.value, idx)}
-                          onFocus={(e) =>
-                            registerCodeTextarea(fieldName, e.currentTarget, {
-                              kind: "custom",
-                              fieldName,
-                              index: idx,
-                            })
-                          }
-                          rows={idx === 0 ? 4 : 3}
-                          placeholder={`Conteúdo para ${fieldName} (suporta HTML, MathJax e Typst)`}
-                        />
-                      </label>
-                    )}
-                    <FieldPreviewBox
-                      label={fieldName}
-                      content={val}
-                      isCloze={isClozeCard && idx === 0}
-                      typstEnabled={workspace.settings.enableTypst}
-                      typstHeader={workspace.settings.typstHeader}
-                      media={workspace.media}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-6">
-              {/* Campo Frente + Preview imediatamente abaixo */}
-              <div className="flex flex-col gap-2.5">
-                {editorMode === "lexical" ? (
-                  <LexicalFieldEditor
-                    id="field-front-lexical"
-                    label={isClozeCard ? "Texto (use {{c1::...}})" : "Frente"}
-                    value={draft.front}
-                    typstEnabled={workspace.settings.enableTypst}
-                    media={workspace.media}
-                    placeholder="Digite a pergunta ou clique em \(\) / \[\] para inserir MathJax…"
-                    onChange={(html) => updateDraft("front", html)}
-                    onEditorFocus={(insert) => {
-                      activeEditorRef.current = {
-                        label: isClozeCard ? "Cloze" : "Frente",
-                        insert,
-                      };
-                    }}
-                  />
-                ) : (
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label
-                        htmlFor="field-front-code"
-                        className="text-xs font-semibold uppercase tracking-wide text-stone-500"
-                      >
-                        {isClozeCard ? "Texto (use {{c1::...}})" : "Frente (HTML / LaTeX)"}
-                      </label>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          title="Inserir bloco inline MathJax e posicionar o cursor dentro"
-                          onClick={() => wrapCodeDelimiter("front", "\\(", "\\)")}
-                          className="toolbar-chip font-mono text-[11px]"
-                        >
-                          {"\\(\\)"}
-                        </button>
-                        <button
-                          type="button"
-                          title="Inserir bloco display MathJax e posicionar o cursor dentro"
-                          onClick={() => wrapCodeDelimiter("front", "\\[", "\\]")}
-                          className="toolbar-chip font-mono text-[11px]"
-                        >
-                          {"\\[\\]"}
-                        </button>
-                        {workspace.settings.enableTypst ? (
-                          <>
-                            <button
-                              type="button"
-                              title="Inserir fórmula Typst inline ($math$)"
-                              onClick={() => wrapCodeDelimiter("front", "$", "$")}
-                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
-                            >
-                              {"$"}
-                            </button>
-                            <button
-                              type="button"
-                              title="Inserir bloco matemático Typst ($ math $)"
-                              onClick={() => wrapCodeDelimiter("front", "$ ", " $")}
-                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
-                            >
-                              {"$ $"}
-                            </button>
-                            <button
-                              type="button"
-                              title="Inserir documento Typst ($$ ... $$)"
-                              onClick={() => wrapCodeDelimiter("front", "$$\n", "\n$$")}
-                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
-                            >
-                              {"$$ $$"}
-                            </button>
-                          </>
-                        ) : null}
-                        <button
-                          type="button"
-                          title="Inserir omissão Cloze e posicionar o cursor dentro"
-                          onClick={() => wrapCodeDelimiter("front", "{{c1::", "}}")}
-                          className="toolbar-chip font-mono text-[11px]"
-                        >
-                          Cloze
-                        </button>
-                      </div>
-                    </div>
-                    <HighlightedTextarea
-                      textareaRef={frontTextareaRef}
-                      id="field-front-code"
-                      value={draft.front}
-                      onChange={(event) => updateDraft("front", event.target.value)}
-                      onFocus={(event) =>
-                        registerCodeTextarea(
-                          isClozeCard ? "Cloze" : "Frente",
-                          event.currentTarget,
-                          {
-                            kind: "builtin",
-                            field: "front",
-                          },
-                        )
-                      }
-                      rows={4}
-                      placeholder="Escreva a pergunta em HTML, MathJax \(...\) ou Typst $$...$$"
-                    />
-                  </div>
-                )}
-
-                <FieldPreviewBox
-                  label={isClozeCard ? "Cloze" : "Frente"}
-                  content={draft.front}
-                  isCloze={isClozeCard}
-                  typstEnabled={workspace.settings.enableTypst}
-                  typstHeader={workspace.settings.typstHeader}
-                  media={workspace.media}
-                />
               </div>
-
-              {/* Campo Verso + Preview imediatamente abaixo */}
-              <div className="flex flex-col gap-2.5">
-                {editorMode === "lexical" ? (
-                  <LexicalFieldEditor
-                    id="field-back-lexical"
-                    label={isClozeCard ? "Extra" : "Verso"}
-                    value={draft.back}
-                    typstEnabled={workspace.settings.enableTypst}
-                    media={workspace.media}
-                    placeholder="Digite a resposta ou clique em \(\) / \[\] para inserir MathJax…"
-                    onChange={(html) => updateDraft("back", html)}
-                    onEditorFocus={(insert) => {
-                      activeEditorRef.current = {
-                        label: isClozeCard ? "Extra" : "Verso",
-                        insert,
-                      };
-                    }}
-                  />
-                ) : (
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label
-                        htmlFor="field-back-code"
-                        className="text-xs font-semibold uppercase tracking-wide text-stone-500"
-                      >
-                        {isClozeCard ? "Extra (HTML / LaTeX)" : "Verso (HTML / LaTeX)"}
-                      </label>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          title="Inserir bloco inline MathJax e posicionar o cursor dentro"
-                          onClick={() => wrapCodeDelimiter("back", "\\(", "\\)")}
-                          className="toolbar-chip font-mono text-[11px]"
-                        >
-                          {"\\(\\)"}
-                        </button>
-                        <button
-                          type="button"
-                          title="Inserir bloco display MathJax e posicionar o cursor dentro"
-                          onClick={() => wrapCodeDelimiter("back", "\\[", "\\]")}
-                          className="toolbar-chip font-mono text-[11px]"
-                        >
-                          {"\\[\\]"}
-                        </button>
-                        {workspace.settings.enableTypst ? (
-                          <>
-                            <button
-                              type="button"
-                              title="Inserir fórmula Typst inline ($math$)"
-                              onClick={() => wrapCodeDelimiter("back", "$", "$")}
-                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
-                            >
-                              {"$"}
-                            </button>
-                            <button
-                              type="button"
-                              title="Inserir bloco matemático Typst ($ math $)"
-                              onClick={() => wrapCodeDelimiter("back", "$ ", " $")}
-                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
-                            >
-                              {"$ $"}
-                            </button>
-                            <button
-                              type="button"
-                              title="Inserir documento Typst ($$ ... $$)"
-                              onClick={() => wrapCodeDelimiter("back", "$$\n", "\n$$")}
-                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
-                            >
-                              {"$$ $$"}
-                            </button>
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-                    <HighlightedTextarea
-                      textareaRef={backTextareaRef}
-                      id="field-back-code"
-                      value={draft.back}
-                      onChange={(event) => updateDraft("back", event.target.value)}
-                      onFocus={(event) =>
-                        registerCodeTextarea(isClozeCard ? "Extra" : "Verso", event.currentTarget, {
-                          kind: "builtin",
-                          field: "back",
-                        })
-                      }
-                      rows={5}
-                      placeholder="Escreva a resposta, $math$, $ math $ ou documento $$ ... $$"
-                    />
-                  </div>
-                )}
-
-                <FieldPreviewBox
-                  label={isClozeCard ? "Extra" : "Verso"}
-                  content={draft.back}
-                  typstEnabled={workspace.settings.enableTypst}
-                  typstHeader={workspace.settings.typstHeader}
-                  media={workspace.media}
-                />
-              </div>
-            </div>
-          )}
-
-          {parsedDraftTags.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5 border-t border-stone-100 pt-3">
-              {parsedDraftTags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-[11px] text-stone-600"
+              <div
+                role="tablist"
+                aria-label="Modo de edição"
+                className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5"
+              >
+                <button
+                  id="editor-mode-lexical"
+                  type="button"
+                  role="tab"
+                  aria-selected={editorMode === "lexical"}
+                  onClick={() => setEditorMode("lexical")}
+                  className={[
+                    "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                    editorMode === "lexical"
+                      ? "bg-white text-stone-900 shadow-xs"
+                      : "text-stone-600 hover:text-stone-900",
+                  ].join(" ")}
                 >
-                  #{tag}
-                </span>
-              ))}
+                  Lexical
+                </button>
+                <button
+                  id="editor-mode-code"
+                  type="button"
+                  role="tab"
+                  aria-selected={editorMode === "code"}
+                  onClick={() => setEditorMode("code")}
+                  className={[
+                    "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                    editorMode === "code"
+                      ? "bg-white text-stone-900 shadow-xs"
+                      : "text-stone-600 hover:text-stone-900",
+                  ].join(" ")}
+                >
+                  Código
+                </button>
+              </div>
             </div>
-          ) : null}
 
-          {/* Footer do card do editor */}
-          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
-            <span
-              className={[
-                "rounded-md px-2.5 py-1 text-xs font-medium",
-                isDirty ? "bg-amber-50 text-amber-800" : "bg-stone-100 text-stone-600",
-              ].join(" ")}
-            >
-              {isDirty ? "Salvando automaticamente…" : "Salvo automaticamente no IndexedDB"}
-            </span>
+            <div className="grid gap-3 md:grid-cols-3">
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-stone-600">Baralho</span>
+                <input
+                  id="field-deck"
+                  type="text"
+                  value={draft.deck}
+                  onChange={(event) => updateDraft("deck", event.target.value)}
+                  placeholder="Ex: Matemática::Álgebra"
+                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                />
+              </label>
 
-            <button
-              id="btn-save-card"
-              type="button"
-              onClick={handleSaveCard}
-              className="btn-primary px-4 py-2 text-xs"
-            >
-              Salvar revisão no histórico
-            </button>
-          </footer>
-        </section>
-      </div>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-stone-600">Tipo de nota</span>
+                <select
+                  id="field-note-type"
+                  value={draft.noteType}
+                  onChange={(event) => handleNoteTypeChange(event.target.value)}
+                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                >
+                  <optgroup label="Nativos">
+                    <option value="basic">Básico</option>
+                    <option value="basic_reversed">Básico + Invertido</option>
+                    <option value="cloze">Omissão (Cloze)</option>
+                  </optgroup>
+                  {customNoteTypes.length > 0 ? (
+                    <optgroup label="Personalizados / Importados">
+                      {customNoteTypes.map((nt) => (
+                        <option key={nt.id} value={nt.id}>
+                          {nt.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-stone-600">
+                  Tags <span className="text-stone-400">(vírgula)</span>
+                </span>
+                <input
+                  id="field-tags"
+                  type="text"
+                  value={draft.tagsInput}
+                  onChange={(event) => updateDraft("tagsInput", event.target.value)}
+                  placeholder="ex: cálculo, prova-1, mathjax"
+                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                />
+              </label>
+            </div>
+
+            {activeCustomNoteType ? (
+              <div className="flex flex-col gap-6">
+                {activeCustomNoteType.fields.map((fieldName, idx) => {
+                  const val =
+                    draft.fieldValues[fieldName] ??
+                    (idx === 0 ? draft.front : idx === 1 ? draft.back : "");
+                  return (
+                    <div key={fieldName} className="flex flex-col gap-2.5">
+                      {editorMode === "lexical" ? (
+                        <LexicalFieldEditor
+                          id={`custom-field-${idx}`}
+                          label={fieldName}
+                          value={val}
+                          typstEnabled={workspace.settings.enableTypst}
+                          media={workspace.media}
+                          placeholder={`Digite o conteúdo para ${fieldName}…`}
+                          onChange={(html) => updateCustomField(fieldName, html, idx)}
+                          onEditorFocus={(insert) => {
+                            activeEditorRef.current = { label: fieldName, insert };
+                          }}
+                        />
+                      ) : (
+                        <label className="flex flex-col gap-1.5">
+                          <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                            {fieldName}
+                          </span>
+                          <HighlightedTextarea
+                            value={val}
+                            onChange={(e) => updateCustomField(fieldName, e.target.value, idx)}
+                            onFocus={(e) =>
+                              registerCodeTextarea(fieldName, e.currentTarget, {
+                                kind: "custom",
+                                fieldName,
+                                index: idx,
+                              })
+                            }
+                            rows={idx === 0 ? 4 : 3}
+                            placeholder={`Conteúdo para ${fieldName} (suporta HTML, MathJax e Typst)`}
+                          />
+                        </label>
+                      )}
+                      <FieldPreviewBox
+                        label={fieldName}
+                        content={val}
+                        isCloze={isClozeCard && idx === 0}
+                        typstEnabled={workspace.settings.enableTypst}
+                        typstHeader={workspace.settings.typstHeader}
+                        media={workspace.media}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-6">
+                {/* Campo Frente + Preview imediatamente abaixo */}
+                <div className="flex flex-col gap-2.5">
+                  {editorMode === "lexical" ? (
+                    <LexicalFieldEditor
+                      id="field-front-lexical"
+                      label={isClozeCard ? "Texto (use {{c1::...}})" : "Frente"}
+                      value={draft.front}
+                      typstEnabled={workspace.settings.enableTypst}
+                      media={workspace.media}
+                      placeholder="Digite a pergunta ou clique em \(\) / \[\] para inserir MathJax…"
+                      onChange={(html) => updateDraft("front", html)}
+                      onEditorFocus={(insert) => {
+                        activeEditorRef.current = {
+                          label: isClozeCard ? "Cloze" : "Frente",
+                          insert,
+                        };
+                      }}
+                    />
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label
+                          htmlFor="field-front-code"
+                          className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                        >
+                          {isClozeCard ? "Texto (use {{c1::...}})" : "Frente (HTML / LaTeX)"}
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            title="Inserir bloco inline MathJax e posicionar o cursor dentro"
+                            onClick={() => wrapCodeDelimiter("front", "\\(", "\\)")}
+                            className="toolbar-chip font-mono text-[11px]"
+                          >
+                            {"\\(\\)"}
+                          </button>
+                          <button
+                            type="button"
+                            title="Inserir bloco display MathJax e posicionar o cursor dentro"
+                            onClick={() => wrapCodeDelimiter("front", "\\[", "\\]")}
+                            className="toolbar-chip font-mono text-[11px]"
+                          >
+                            {"\\[\\]"}
+                          </button>
+                          {workspace.settings.enableTypst ? (
+                            <>
+                              <button
+                                type="button"
+                                title="Inserir fórmula Typst inline ($math$)"
+                                onClick={() => wrapCodeDelimiter("front", "$", "$")}
+                                className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                              >
+                                {"$"}
+                              </button>
+                              <button
+                                type="button"
+                                title="Inserir bloco matemático Typst ($ math $)"
+                                onClick={() => wrapCodeDelimiter("front", "$ ", " $")}
+                                className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                              >
+                                {"$ $"}
+                              </button>
+                              <button
+                                type="button"
+                                title="Inserir documento Typst ($$ ... $$)"
+                                onClick={() => wrapCodeDelimiter("front", "$$\n", "\n$$")}
+                                className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                              >
+                                {"$$ $$"}
+                              </button>
+                            </>
+                          ) : null}
+                          <button
+                            type="button"
+                            title="Inserir omissão Cloze e posicionar o cursor dentro"
+                            onClick={() => wrapCodeDelimiter("front", "{{c1::", "}}")}
+                            className="toolbar-chip font-mono text-[11px]"
+                          >
+                            Cloze
+                          </button>
+                        </div>
+                      </div>
+                      <HighlightedTextarea
+                        textareaRef={frontTextareaRef}
+                        id="field-front-code"
+                        value={draft.front}
+                        onChange={(event) => updateDraft("front", event.target.value)}
+                        onFocus={(event) =>
+                          registerCodeTextarea(
+                            isClozeCard ? "Cloze" : "Frente",
+                            event.currentTarget,
+                            {
+                              kind: "builtin",
+                              field: "front",
+                            },
+                          )
+                        }
+                        rows={4}
+                        placeholder="Escreva a pergunta em HTML, MathJax \(...\) ou Typst $$...$$"
+                      />
+                    </div>
+                  )}
+
+                  <FieldPreviewBox
+                    label={isClozeCard ? "Cloze" : "Frente"}
+                    content={draft.front}
+                    isCloze={isClozeCard}
+                    typstEnabled={workspace.settings.enableTypst}
+                    typstHeader={workspace.settings.typstHeader}
+                    media={workspace.media}
+                  />
+                </div>
+
+                {/* Campo Verso + Preview imediatamente abaixo */}
+                <div className="flex flex-col gap-2.5">
+                  {editorMode === "lexical" ? (
+                    <LexicalFieldEditor
+                      id="field-back-lexical"
+                      label={isClozeCard ? "Extra" : "Verso"}
+                      value={draft.back}
+                      typstEnabled={workspace.settings.enableTypst}
+                      media={workspace.media}
+                      placeholder="Digite a resposta ou clique em \(\) / \[\] para inserir MathJax…"
+                      onChange={(html) => updateDraft("back", html)}
+                      onEditorFocus={(insert) => {
+                        activeEditorRef.current = {
+                          label: isClozeCard ? "Extra" : "Verso",
+                          insert,
+                        };
+                      }}
+                    />
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label
+                          htmlFor="field-back-code"
+                          className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                        >
+                          {isClozeCard ? "Extra (HTML / LaTeX)" : "Verso (HTML / LaTeX)"}
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            title="Inserir bloco inline MathJax e posicionar o cursor dentro"
+                            onClick={() => wrapCodeDelimiter("back", "\\(", "\\)")}
+                            className="toolbar-chip font-mono text-[11px]"
+                          >
+                            {"\\(\\)"}
+                          </button>
+                          <button
+                            type="button"
+                            title="Inserir bloco display MathJax e posicionar o cursor dentro"
+                            onClick={() => wrapCodeDelimiter("back", "\\[", "\\]")}
+                            className="toolbar-chip font-mono text-[11px]"
+                          >
+                            {"\\[\\]"}
+                          </button>
+                          {workspace.settings.enableTypst ? (
+                            <>
+                              <button
+                                type="button"
+                                title="Inserir fórmula Typst inline ($math$)"
+                                onClick={() => wrapCodeDelimiter("back", "$", "$")}
+                                className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                              >
+                                {"$"}
+                              </button>
+                              <button
+                                type="button"
+                                title="Inserir bloco matemático Typst ($ math $)"
+                                onClick={() => wrapCodeDelimiter("back", "$ ", " $")}
+                                className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                              >
+                                {"$ $"}
+                              </button>
+                              <button
+                                type="button"
+                                title="Inserir documento Typst ($$ ... $$)"
+                                onClick={() => wrapCodeDelimiter("back", "$$\n", "\n$$")}
+                                className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                              >
+                                {"$$ $$"}
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                      <HighlightedTextarea
+                        textareaRef={backTextareaRef}
+                        id="field-back-code"
+                        value={draft.back}
+                        onChange={(event) => updateDraft("back", event.target.value)}
+                        onFocus={(event) =>
+                          registerCodeTextarea(
+                            isClozeCard ? "Extra" : "Verso",
+                            event.currentTarget,
+                            {
+                              kind: "builtin",
+                              field: "back",
+                            },
+                          )
+                        }
+                        rows={5}
+                        placeholder="Escreva a resposta, $math$, $ math $ ou documento $$ ... $$"
+                      />
+                    </div>
+                  )}
+
+                  <FieldPreviewBox
+                    label={isClozeCard ? "Extra" : "Verso"}
+                    content={draft.back}
+                    typstEnabled={workspace.settings.enableTypst}
+                    typstHeader={workspace.settings.typstHeader}
+                    media={workspace.media}
+                  />
+                </div>
+              </div>
+            )}
+
+            {parsedDraftTags.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 border-t border-stone-100 pt-3">
+                {parsedDraftTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-[11px] text-stone-600"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            {/* Footer do card do editor */}
+            <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
+              <span
+                className={[
+                  "rounded-md px-2.5 py-1 text-xs font-medium",
+                  isDirty ? "bg-amber-50 text-amber-800" : "bg-stone-100 text-stone-600",
+                ].join(" ")}
+              >
+                {isDirty ? "Salvando automaticamente…" : "Salvo automaticamente no IndexedDB"}
+              </span>
+
+              <button
+                id="btn-save-card"
+                type="button"
+                onClick={handleSaveCard}
+                className="btn-primary px-4 py-2 text-xs"
+              >
+                Salvar revisão no histórico
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
 
       {/* Guia rápido e perguntas frequentes (SEO + ajuda discreta) */}
       <section

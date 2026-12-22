@@ -383,10 +383,8 @@ export function NoteTypesModal({
                 <code>.txt</code> do Anki
               </p>
               <p className="m-0 text-xs text-stone-500">
-                Para <code>.apkg</code> e <code>.colpkg</code>, extrai os <strong>IDs reais</strong>
-                , nome, campos, templates e CSS direto do arquivo para evitar tipos duplicados (
-                <code>+</code> / <code>++</code>) no Anki. Para <code>.txt</code>, lê cabeçalhos{" "}
-                <code>#notetype:</code>, <code>#separator:</code> e <code>#columns:</code>.
+                Envie um exemplo do seu baralho para carregar seus tipos de cards, campos e
+                templates.
               </p>
               <input
                 ref={fileInputRef}

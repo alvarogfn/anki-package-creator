@@ -266,7 +266,7 @@ export async function exportCardsToApkg(
 
   if (hasBuiltinCard && !hasSyncedTypes) {
     throw new Error(
-      'Importe primeiro um arquivo .apkg ou .colpkg em "Tipos" para configurar os IDs reais do seu Anki e evitar tipos duplicados (como APC Básico+ / APC Cloze+).',
+      "Envie primeiro um arquivo .colpkg ou .apkg com seus tipos de cards para exportar.",
     );
   }
 
