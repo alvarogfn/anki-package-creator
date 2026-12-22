@@ -6,6 +6,8 @@ const COMPILER_WASM_URL =
 const RENDERER_WASM_URL =
   "https://cdn.jsdelivr.net/npm/@myriaddreamin/typst-ts-renderer@0.7.0/pkg/typst_ts_renderer_bg.wasm";
 
+const CLOZE_REGEX = /\{\{c(\d+)::([\s\S]+?)(?:::([\s\S]*?))?\}\}/g;
+
 let initialized = false;
 const svgCache = new Map<string, string>();
 
@@ -30,6 +32,7 @@ const TYPST_BLOCK_HTML_REGEX =
   /(?:<p\b[^>]*>\s*\$\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\$\s*<\/p>|\$\$([\s\S]+?)\$\$|<p\b[^>]*>\s*\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\s*<\/p>|\$(?!\$)([^$]+?)(?<!\$)\$)/gi;
 
 export type TypstMode = "doc" | "block-math" | "inline-math";
+export type TypstClozeMode = "question" | "answer" | "plain";
 
 export function hasTypst(content: string): boolean {
   TYPST_BLOCK_HTML_REGEX.lastIndex = 0;
@@ -61,21 +64,59 @@ function htmlToTypstSource(raw: string): string {
     .trim();
 }
 
+function escapeTypstString(text: string): string {
+  return text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+function processClozeInTypst(
+  code: string,
+  mode: TypstMode,
+  clozeMode: TypstClozeMode,
+): { code: string; clozeIndex: string | null } {
+  CLOZE_REGEX.lastIndex = 0;
+  let firstClozeIndex: string | null = null;
+
+  const processed = code.replace(
+    CLOZE_REGEX,
+    (_match, index: string, content: string, hint?: string) => {
+      if (!firstClozeIndex) firstClozeIndex = index;
+
+      if (clozeMode === "plain") {
+        // When compiling for Anki export, render the full answer cleanly
+        return content;
+      }
+
+      if (clozeMode === "question") {
+        const label = hint?.trim() ? hint.trim() : "...";
+        if (mode === "doc") {
+          return `#text(fill: rgb("#d97706"))[[${label}]]`;
+        }
+        return `#text(fill: rgb("#d97706"), "[${escapeTypstString(label)}]")`;
+      }
+
+      // Answer mode
+      if (mode === "doc") {
+        return `#text(fill: rgb("#059669"))[${content}]`;
+      }
+      return `#text(fill: rgb("#059669"))[$${content}$]`;
+    },
+  );
+
+  return { code: processed, clozeIndex: firstClozeIndex };
+}
+
 function buildTypstSource(rawCode: string, mode: TypstMode, typstHeader: string): string {
   const header = typstHeader.trim() || DEFAULT_TYPST_HEADER;
   const code = htmlToTypstSource(rawCode);
 
   if (mode === "doc") {
-    // Full Typst document: arbitrary markup, lilaq/cetz/cetz-plot, tables, etc.
     return `${header}\n\n${code}`;
   }
 
   if (mode === "block-math") {
-    // Display math block: `$ math $`
     return `${header}\n\n$ ${code} $`;
   }
 
-  // Inline math: `$math$` (allow direct markup if starting with `#`)
   const body = code.startsWith("#") ? code : `$${code}$`;
   return `${header}\n\n${body}`;
 }
@@ -84,31 +125,103 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function normalizeInlineSvg(svgMarkup: string, display: boolean): string {
-  const cleaned = svgMarkup.trim();
-  if (display) {
-    return `<div class="typst-block" style="margin: 0.65em 0; text-align: center; overflow-x: auto;">${cleaned}</div>`;
+/**
+ * Strips typst.ts interactive JS viewer bloat (`<script>`, `<foreignObject>`, `<style>`,
+ * `data-tid`, `h5:div` selection layers, empty hint groups) to produce a pure, standalone SVG.
+ */
+function stripTypstSvgBloat(svgMarkup: string): string {
+  const trimmed = svgMarkup.trim();
+  if (typeof DOMParser === "undefined") {
+    return trimmed
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+      .replace(/<style[\s\S]*?<\/style>/gi, "");
   }
-  return `<span class="typst-inline" style="display: inline-block; vertical-align: middle; line-height: 0;">${cleaned}</span>`;
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(trimmed, "image/svg+xml");
+  const svgEl = doc.documentElement;
+  if (!svgEl || svgEl.tagName.toLowerCase() !== "svg") {
+    return trimmed
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+      .replace(/<style[\s\S]*?<\/style>/gi, "");
+  }
+
+  // Remove interactive scripts, selection overlays, and typst.ts CSS stylesheets
+  for (const selector of ["script", "foreignObject", "style", ".typst-content-hint"]) {
+    for (const el of Array.from(svgEl.querySelectorAll(selector))) {
+      el.remove();
+    }
+  }
+
+  // Remove empty <defs>
+  for (const defs of Array.from(svgEl.querySelectorAll("defs"))) {
+    if (!defs.children.length) defs.remove();
+  }
+
+  // Clean internal metadata/attributes
+  const attrsToStrip = ["data-tid", "data-width", "data-height", "xmlns:h5"];
+  const allEls = [svgEl, ...Array.from(svgEl.querySelectorAll("*"))];
+  for (const el of allEls) {
+    for (const attr of attrsToStrip) {
+      el.removeAttribute(attr);
+    }
+    const cls = el.getAttribute("class");
+    if (cls && cls.startsWith("typst-")) {
+      el.removeAttribute("class");
+    }
+  }
+
+  // Ensure outline glyph paths don't lose fill when <style> is stripped
+  for (const path of Array.from(svgEl.querySelectorAll("path.outline_glyph"))) {
+    path.removeAttribute("class");
+  }
+
+  // Remove inline overflow:visible bloat if harmless, keep clean SVG dimensions
+  svgEl.style.removeProperty("overflow");
+  if (!svgEl.getAttribute("style")) {
+    svgEl.removeAttribute("style");
+  }
+
+  // Make sure root SVG has clean vertical-align for inline math formulas
+  return new XMLSerializer().serializeToString(svgEl).replace(/\s+xmlns:xlink="[^"]*"/g, "");
+}
+
+function normalizeInlineSvg(svgMarkup: string, display: boolean, forAnki: boolean): string {
+  const pureSvg = stripTypstSvgBloat(svgMarkup);
+
+  if (forAnki) {
+    return pureSvg;
+  }
+
+  if (display) {
+    return `<div class="typst-block" style="margin: 0.65em 0; text-align: center; overflow-x: auto;">${pureSvg}</div>`;
+  }
+  return `<span class="typst-inline" style="display: inline-block; vertical-align: middle; line-height: 0;">${pureSvg}</span>`;
 }
 
 export async function compileTypstToSvg(
   code: string,
   mode: TypstMode,
   typstHeader: string = DEFAULT_TYPST_HEADER,
-): Promise<string> {
-  const cleanCode = htmlToTypstSource(code);
+  options?: { clozeMode?: TypstClozeMode; forAnki?: boolean },
+): Promise<{ svgHtml: string; clozeIndex: string | null }> {
+  const clozeMode = options?.clozeMode ?? "plain";
+  const forAnki = options?.forAnki ?? false;
+  const rawClean = htmlToTypstSource(code);
+  const { code: cleanCode, clozeIndex } = processClozeInTypst(rawClean, mode, clozeMode);
   const headerKey = typstHeader.trim();
-  const cacheKey = `${mode}:${headerKey.length}:${headerKey}:${cleanCode}`;
+  const cacheKey = `${forAnki ? "anki" : "prev"}:${clozeMode}:${mode}:${headerKey.length}:${headerKey}:${cleanCode}`;
   const cached = svgCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) return { svgHtml: cached, clozeIndex };
 
   ensureTypstInitialized();
   const source = buildTypstSource(cleanCode, mode, headerKey);
   const svg = await $typst.svg({ mainContent: source });
-  const wrapped = normalizeInlineSvg(svg, mode !== "inline-math");
+  const wrapped = normalizeInlineSvg(svg, mode !== "inline-math", forAnki);
   svgCache.set(cacheKey, wrapped);
-  return wrapped;
+  return { svgHtml: wrapped, clozeIndex };
 }
 
 interface TypstMatch {
@@ -166,28 +279,40 @@ function findTypstMatches(content: string): TypstMatch[] {
 }
 
 /**
- * Replaces every Typst token in `content` with compiled inline SVG markup.
- * Handles `$math$` (inline), `$ math $` (display block), and `$$ ... $$` (document).
+ * Replaces every Typst token in `content` with compiled pure SVG markup.
+ * Handles `$math$` (inline), `$ math $` (display block), `$$ ... $$` (document),
+ * and Anki `{{cN::...}}` cloze deletions.
  */
 export async function renderTypstTokensToSvg(
   content: string,
-  options?: { typstHeader?: string },
+  options?: { typstHeader?: string; clozeMode?: TypstClozeMode; forAnki?: boolean },
 ): Promise<string> {
   const matches = findTypstMatches(content);
   if (matches.length === 0) return content;
 
   const typstHeader = options?.typstHeader ?? DEFAULT_TYPST_HEADER;
+  const clozeMode = options?.clozeMode ?? "plain";
+  const forAnki = options?.forAnki ?? false;
   let result = "";
   let cursor = 0;
 
   for (const match of matches) {
     result += content.slice(cursor, match.start);
     try {
-      const svgHtml = await compileTypstToSvg(match.code, match.mode, typstHeader);
-      result += svgHtml;
+      const { svgHtml, clozeIndex } = await compileTypstToSvg(match.code, match.mode, typstHeader, {
+        clozeMode,
+        forAnki,
+      });
+
+      // For Anki .apkg export, preserve cloze trigger cleanly wrapping the pure SVG
+      if (forAnki && clozeIndex) {
+        result += `{{c${clozeIndex}::${svgHtml}}}`;
+      } else {
+        result += svgHtml;
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro ao compilar Typst";
-      result += `<span style="display:inline-block;max-width:100%;overflow-wrap:anywhere;background-color:#fef2f2;color:#991b1b;font-family:monospace;font-size:0.85em;padding:2px 6px;border-radius:4px;" title="${escapeHtml(message)}">${escapeHtml(htmlToTypstSource(match.code) || match.fullMatch)} (${escapeHtml(message)})</span>`;
+      result += `<span style="color:#991b1b;font-family:monospace;font-size:0.85em;" title="${escapeHtml(message)}">${escapeHtml(htmlToTypstSource(match.code) || match.fullMatch)}</span>`;
     }
     cursor = match.end;
   }

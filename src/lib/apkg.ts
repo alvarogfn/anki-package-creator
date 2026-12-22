@@ -54,66 +54,130 @@ function slugifyFilename(name: string): string {
   return cleaned || "anki-package";
 }
 
-const CLASS_TO_INLINE_STYLE: Record<string, string> = {
-  "font-semibold": "font-weight: 600",
-  "font-bold": "font-weight: 700",
-  italic: "font-style: italic",
-  underline: "text-decoration: underline",
-  "line-through": "text-decoration: line-through",
-  "font-mono": 'font-family: "JetBrains Mono", ui-monospace, monospace',
-  rounded: "border-radius: 4px",
-  "bg-stone-100": "background-color: #f5f5f4",
-  "px-1": "padding-left: 4px; padding-right: 4px",
-  "py-0.5": "padding-top: 2px; padding-bottom: 2px",
-  "text-[0.9em]": "font-size: 0.9em",
-  "text-stone-800": "color: #292524",
-  "text-stone-500": "color: #78716c",
-  "text-sm": "font-size: 0.875em",
-  "m-0": "margin: 0",
-  "mb-1.5": "margin-bottom: 0.45em",
-  "mt-3": "margin-top: 0.75em",
-};
+const ALLOWED_INLINE_STYLE_PROPS = new Set([
+  "color",
+  "background-color",
+  "font-weight",
+  "font-style",
+  "text-decoration",
+]);
 
-function convertClassesToInlineStyles(html: string): string {
+function filterSafeInlineStyles(rawStyle: string): string {
+  return rawStyle
+    .split(";")
+    .map((decl) => decl.trim())
+    .filter((decl) => {
+      const colonIdx = decl.indexOf(":");
+      if (colonIdx <= 0) return false;
+      const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+      return ALLOWED_INLINE_STYLE_PROPS.has(prop);
+    })
+    .join("; ");
+}
+
+function unwrapElement(el: Element) {
+  const parent = el.parentNode;
+  if (!parent) return;
+  while (el.firstChild) {
+    parent.insertBefore(el.firstChild, el);
+  }
+  el.remove();
+}
+
+/**
+ * Cleans Lexical HTML so exported Anki cards look hand-written:
+ * - NO `<p>` or wrapper `<div>` tags (converted to `<br>` line breaks)
+ * - NO `<span style="white-space: pre-wrap;">` or bare wrapper `<span>`s
+ * - NO `class="..."` or margin/padding pollution
+ * - Keeps semantic tags (`<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<s>`, `<code>`, `<sub>`, `<sup>`, `<ul>`, `<ol>`, `<li>`, `<br>`, `<img>`, `<video>`)
+ *   and `<span style="color:...; background-color:...">`
+ */
+function cleanHtmlForAnki(html: string): string {
   if (typeof DOMParser === "undefined") {
-    return html.replace(/\sclass="[^"]*"/g, "");
+    return html
+      .replace(/<\/?p[^>]*>/gi, "<br>")
+      .replace(/\sclass="[^"]*"/g, "")
+      .replace(/\sstyle="white-space:\s*pre-wrap;?"/gi, "");
   }
 
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, "text/html");
 
+  // Remove any stray script/style tags before processing
+  for (const bad of Array.from(doc.body.querySelectorAll("script, style"))) {
+    bad.remove();
+  }
+
+  // Convert Tailwind formatting classes to minimal semantic tags / styles before stripping `class`
   for (const el of Array.from(doc.body.querySelectorAll("[class]"))) {
     const classes = (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
-    const extraStyles: string[] = [];
+    const existing = el.getAttribute("style") ?? "";
+    const extras: string[] = [];
 
     for (const cls of classes) {
-      const mapped = CLASS_TO_INLINE_STYLE[cls];
-      if (mapped) {
-        extraStyles.push(mapped);
-      }
+      if (cls === "font-semibold" || cls === "font-bold") extras.push("font-weight: 600");
+      else if (cls === "italic") extras.push("font-style: italic");
+      else if (cls === "underline") extras.push("text-decoration: underline");
+      else if (cls === "line-through") extras.push("text-decoration: line-through");
     }
 
     el.removeAttribute("class");
-
-    const existingStyle = (el.getAttribute("style") ?? "").trim().replace(/;+$/, "");
-    const combined = [existingStyle, ...extraStyles].filter(Boolean).join("; ");
+    const combined = filterSafeInlineStyles([existing, ...extras].filter(Boolean).join("; "));
     if (combined) {
-      el.setAttribute("style", `${combined};`);
+      el.setAttribute("style", combined);
+    } else {
+      el.removeAttribute("style");
     }
   }
 
-  // Ensure semantic formatting tags carry crisp inline defaults inside Anki
-  for (const codeEl of Array.from(doc.body.querySelectorAll("code"))) {
-    const existing = (codeEl.getAttribute("style") ?? "").trim().replace(/;+$/, "");
-    if (!existing) {
-      codeEl.setAttribute(
-        "style",
-        'font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.9em; background-color: #f5f5f4; color: #292524; padding: 2px 5px; border-radius: 4px;',
-      );
+  // Strip disallowed styles (e.g. white-space: pre-wrap, margin, etc.) from non-media elements
+  for (const el of Array.from(doc.body.querySelectorAll("[style]"))) {
+    const tag = el.tagName.toLowerCase();
+    if (tag === "img" || tag === "video") continue;
+    const safe = filterSafeInlineStyles(el.getAttribute("style") ?? "");
+    if (safe) {
+      el.setAttribute("style", safe);
+    } else {
+      el.removeAttribute("style");
     }
   }
 
-  return doc.body.innerHTML;
+  // Convert <p> and <div> blocks to plain content separated by <br>
+  const blocks = Array.from(doc.body.querySelectorAll("p, div"));
+  for (let i = 0; i < blocks.length; i += 1) {
+    const block = blocks[i];
+    if (!block || !block.parentNode) continue;
+
+    // Drop completely empty/whitespace-only paragraphs
+    const hasMedia = block.querySelector("img, video, br") !== null;
+    const text = (block.textContent ?? "").replace(/\u00a0/g, " ").trim();
+    if (!hasMedia && !text) {
+      block.remove();
+      continue;
+    }
+
+    // Insert <br> before this block if there is already meaningful content before it
+    if (block.previousSibling) {
+      block.parentNode.insertBefore(doc.createElement("br"), block);
+    }
+    unwrapElement(block);
+  }
+
+  // Unwrap bare <span> tags that carry no style or attributes
+  for (const span of Array.from(doc.body.querySelectorAll("span")).reverse()) {
+    const hasStyle = Boolean(span.getAttribute("style")?.trim());
+    if (!hasStyle) {
+      unwrapElement(span);
+    }
+  }
+
+  return doc.body.innerHTML
+    .replace(/\u00a0/g, " ")
+    .replace(/^(?:\s*<br\s*\/?>\s*)+/i, "")
+    .replace(/(?:\s*<br\s*\/?>\s*)+$/i, "")
+    .replace(/(?:<br\s*\/?>\s*){3,}/gi, "<br><br>")
+    .replace(/>\s+<br/g, "><br")
+    .trim();
 }
 
 function normalizeForAnki(content: string): string {
@@ -121,7 +185,7 @@ function normalizeForAnki(content: string): string {
     content.includes("<p") || content.includes("<div") || content.includes("<br")
       ? content
       : content.replace(/\n/g, "<br>");
-  return convertClassesToInlineStyles(withBreaks);
+  return cleanHtmlForAnki(withBreaks);
 }
 
 async function normalizeForAnkiAsync(
@@ -131,13 +195,17 @@ async function normalizeForAnkiAsync(
   mediaList: MediaAsset[],
   referencedOut: Set<string>,
 ): Promise<string> {
-  const inlineStyled = normalizeForAnki(content);
-  for (const name of extractReferencedMediaFilenames(inlineStyled)) {
+  const cleaned = normalizeForAnki(content);
+  for (const name of extractReferencedMediaFilenames(cleaned)) {
     referencedOut.add(name);
   }
-  const withMedia = replaceMediaTokensForAnki(inlineStyled, mediaList);
+  const withMedia = replaceMediaTokensForAnki(cleaned, mediaList);
   if (enableTypst && hasTypst(withMedia)) {
-    return renderTypstTokensToSvg(withMedia, { typstHeader });
+    return renderTypstTokensToSvg(withMedia, {
+      typstHeader,
+      clozeMode: "plain",
+      forAnki: true,
+    });
   }
   return withMedia;
 }

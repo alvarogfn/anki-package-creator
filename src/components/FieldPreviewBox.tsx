@@ -46,7 +46,7 @@ export function FieldPreviewBox({
   );
 
   const needsAsync = usesTypst || usesMedia;
-  const renderKey = `${typstEnabled ? "1" : "0"}:${typstHeader?.length ?? 0}:${mediaSignature}:${baseHtml}`;
+  const renderKey = `${typstEnabled ? "1" : "0"}:${isCloze ? clozeView : "plain"}:${typstHeader?.length ?? 0}:${mediaSignature}:${baseHtml}`;
 
   useEffect(() => {
     if (!needsAsync) {
@@ -60,7 +60,10 @@ export function FieldPreviewBox({
         current = await replaceMediaTokensWithPreviewUrls(current, media);
       }
       if (usesTypst) {
-        current = await renderTypstTokensToSvg(current, { typstHeader });
+        current = await renderTypstTokensToSvg(current, {
+          typstHeader,
+          clozeMode: isCloze ? clozeView : "plain",
+        });
       }
       if (!cancelled) {
         setAsyncResult({ key: renderKey, html: current });
@@ -74,7 +77,17 @@ export function FieldPreviewBox({
     return () => {
       cancelled = true;
     };
-  }, [baseHtml, media, needsAsync, renderKey, typstHeader, usesMedia, usesTypst]);
+  }, [
+    baseHtml,
+    clozeView,
+    isCloze,
+    media,
+    needsAsync,
+    renderKey,
+    typstHeader,
+    usesMedia,
+    usesTypst,
+  ]);
 
   const finalHtml = needsAsync && asyncResult?.key === renderKey ? asyncResult.html : baseHtml;
   const isCompilingTypst = usesTypst && asyncResult?.key !== renderKey;
