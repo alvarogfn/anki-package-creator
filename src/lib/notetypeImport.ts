@@ -77,7 +77,10 @@ function getNumberField(map: Map<number, (number | Uint8Array)[]>, num: number):
   return typeof val === "number" ? val : 0;
 }
 
-export async function importNoteTypesFromApkg(file: File): Promise<CustomNoteType[]> {
+export async function importNoteTypesFromApkg(
+  file: File,
+  sourceTag: "apkg" | "colpkg" = "apkg",
+): Promise<CustomNoteType[]> {
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
   const collection = await openAnkiCollection(bytes);
@@ -127,18 +130,19 @@ export async function importNoteTypesFromApkg(file: File): Promise<CustomNoteTyp
 
     imported.push({
       id: createId(),
-      name: ntRow.name.trim() || "Tipo importado (.apkg)",
+      ankiId: String(ntRow.id),
+      name: ntRow.name.trim() || `Tipo importado (.${sourceTag})`,
       kind,
       fields,
       templates: safeTemplates,
       css,
-      source: "apkg",
+      source: sourceTag,
       createdAt: now,
     });
   }
 
   if (imported.length === 0) {
-    throw new Error("Nenhum tipo de nota válido foi encontrado neste arquivo .apkg.");
+    throw new Error(`Nenhum tipo de nota válido foi encontrado neste arquivo .${sourceTag}.`);
   }
 
   return imported;
@@ -260,11 +264,14 @@ export async function importNoteTypesFromTxt(file: File): Promise<CustomNoteType
 
 export async function importNoteTypesFromFile(file: File): Promise<CustomNoteType[]> {
   const lower = file.name.toLowerCase();
+  if (lower.endsWith(".colpkg")) {
+    return importNoteTypesFromApkg(file, "colpkg");
+  }
   if (lower.endsWith(".apkg")) {
-    return importNoteTypesFromApkg(file);
+    return importNoteTypesFromApkg(file, "apkg");
   }
   if (lower.endsWith(".txt")) {
     return importNoteTypesFromTxt(file);
   }
-  throw new Error("Formato não suportado. Envie um arquivo .apkg ou .txt.");
+  throw new Error("Formato não suportado. Envie um arquivo .apkg, .colpkg ou .txt.");
 }

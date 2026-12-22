@@ -17,6 +17,7 @@ type ModalTab = "manage" | "create" | "import";
 const SOURCE_LABELS: Record<CustomNoteType["source"], string> = {
   custom: "Personalizado",
   apkg: ".apkg",
+  colpkg: ".colpkg",
   txt: ".txt",
 };
 
@@ -257,6 +258,11 @@ export function NoteTypesModal({
                         <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
                           {nt.kind === "cloze" ? "Cloze" : "Normal"}
                         </span>
+                        {nt.ankiId ? (
+                          <span className="rounded bg-teal-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-teal-800">
+                            ID: {nt.ankiId}
+                          </span>
+                        ) : null}
                       </div>
                       <p className="m-0 text-xs text-stone-600">
                         Campos:{" "}
@@ -373,18 +379,20 @@ export function NoteTypesModal({
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-5 text-center">
               <p className="m-0 text-sm font-medium text-stone-800">
-                Selecione um pacote <code>.apkg</code> ou exportação <code>.txt</code> do Anki
+                Selecione um pacote <code>.apkg</code>, <code>.colpkg</code> ou exportação{" "}
+                <code>.txt</code> do Anki
               </p>
               <p className="m-0 text-xs text-stone-500">
-                Para <code>.apkg</code>, extrai nome, campos, templates e CSS direto do arquivo via{" "}
-                <code>ankipack</code>. Para <code>.txt</code>, lê cabeçalhos <code>#notetype:</code>
-                , <code>#separator:</code> e <code>#columns:</code> (ou detecta automaticamente).
+                Para <code>.apkg</code> e <code>.colpkg</code>, extrai os <strong>IDs reais</strong>
+                , nome, campos, templates e CSS direto do arquivo para evitar tipos duplicados (
+                <code>+</code> / <code>++</code>) no Anki. Para <code>.txt</code>, lê cabeçalhos{" "}
+                <code>#notetype:</code>, <code>#separator:</code> e <code>#columns:</code>.
               </p>
               <input
                 ref={fileInputRef}
                 id="notetype-import-file"
                 type="file"
-                accept=".apkg,.txt,text/plain"
+                accept=".apkg,.colpkg,.txt,text/plain"
                 onChange={handleFileSelect}
                 className="hidden"
               />
@@ -396,7 +404,7 @@ export function NoteTypesModal({
                   onClick={() => fileInputRef.current?.click()}
                   className="btn-primary"
                 >
-                  {isImporting ? "Lendo arquivo…" : "Escolher arquivo .apkg ou .txt"}
+                  {isImporting ? "Lendo arquivo…" : "Escolher arquivo .apkg, .colpkg ou .txt"}
                 </button>
               </div>
             </div>

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const DEFAULT_TYPST_HEADER = `#set page(width: auto, height: auto, margin: 0.35em, fill: none)
-#set text(size: 11pt, fill: rgb("#1c1917"))
+#set text(size: 11pt)
 
 #import "@preview/lilaq:0.6.0" as lq
 #import "@preview/cetz:0.5.2"
@@ -22,12 +22,13 @@ export type NoteTypeTemplate = z.infer<typeof NoteTypeTemplateSchema>;
 
 export const CustomNoteTypeSchema = z.object({
   id: z.string().min(1),
+  ankiId: z.string().optional(),
   name: z.string().min(1).max(120),
   kind: z.enum(["normal", "cloze"]),
   fields: z.array(z.string().min(1)).min(1),
   templates: z.array(NoteTypeTemplateSchema).min(1),
   css: z.string(),
-  source: z.enum(["custom", "apkg", "txt"]),
+  source: z.enum(["custom", "apkg", "colpkg", "txt"]),
   createdAt: z.string().datetime(),
 });
 export type CustomNoteType = z.infer<typeof CustomNoteTypeSchema>;

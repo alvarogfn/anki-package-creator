@@ -626,10 +626,14 @@ export function HomePage() {
         message: `Pacote .apkg exportado com ${cardsToExport.length} card(s).`,
       });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : "Erro ao gerar pacote .apkg.";
       setToast({
         type: "error",
-        message: err instanceof Error ? err.message : "Erro ao gerar pacote .apkg.",
+        message: msg,
       });
+      if (msg.includes(".colpkg")) {
+        setNoteTypesOpen(true);
+      }
     } finally {
       setIsExporting(false);
     }
@@ -1057,6 +1061,29 @@ export function HomePage() {
           </button>
         </div>
       </section>
+
+      {!customNoteTypes.some((nt) => Boolean(nt.ankiId)) ? (
+        <div
+          role="region"
+          aria-label="Sincronização de tipos de nota do Anki"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800"
+        >
+          <span>
+            <strong>Evite tipos duplicados no Anki:</strong> importe um arquivo{" "}
+            <code className="font-mono">.apkg</code> ou <code className="font-mono">.colpkg</code>{" "}
+            do seu baralho para sincronizar os IDs reais dos seus tipos de nota (em vez de criar{" "}
+            <code className="font-mono">APC Básico+</code> /{" "}
+            <code className="font-mono">APC Cloze+</code>).
+          </span>
+          <button
+            type="button"
+            onClick={() => setNoteTypesOpen(true)}
+            className="btn-secondary shrink-0 px-3 py-1 text-xs"
+          >
+            Importar .apkg / .colpkg
+          </button>
+        </div>
+      ) : null}
 
       {toast ? (
         <div

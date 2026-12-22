@@ -227,6 +227,26 @@ async function normalizeForAnkiAsync(
   return formatAnkiHtml(withTypst);
 }
 
+function computeStableNotetypeId(seed: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  // Keep ID in a positive safe 13-digit integer range matching Anki notetype IDs
+  return 1_600_000_000_000 + (hash >>> 0);
+}
+
+function resolveAnkiNotetypeId(def: CustomNoteType): number {
+  if (def.ankiId) {
+    const parsed = Number(def.ankiId);
+    if (Number.isSafeInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  return computeStableNotetypeId(`${def.id}:${def.name}`);
+}
+
 export async function exportCardsToApkg(
   cards: StudyCard[],
   packageName: string,
@@ -241,6 +261,15 @@ export async function exportCardsToApkg(
     throw new Error("Adicione ao menos um card antes de exportar o pacote .apkg.");
   }
 
+  const hasBuiltinCard = cards.some((card) => isBuiltinNoteType(card.noteType));
+  const hasSyncedTypes = customNoteTypes.some((nt) => Boolean(nt.ankiId));
+
+  if (hasBuiltinCard && !hasSyncedTypes) {
+    throw new Error(
+      'Importe primeiro um arquivo .apkg ou .colpkg em "Tipos" para configurar os IDs reais do seu Anki e evitar tipos duplicados (como APC Básico+ / APC Cloze+).',
+    );
+  }
+
   const enableTypst = options?.enableTypst ?? false;
   const typstHeader = options?.typstHeader;
   const mediaList = options?.media ?? [];
@@ -248,20 +277,14 @@ export async function exportCardsToApkg(
 
   const SQL = await getSql();
   const pkg = new Package();
-
-  const basicType = Notetype.basic({ name: "APC Básico", css: DEFAULT_CARD_CSS });
-  const reversedType = Notetype.basicAndReversed({
-    name: "APC Básico + Invertido",
-    css: DEFAULT_CARD_CSS,
-  });
-  const clozeType = Notetype.cloze({ name: "APC Cloze", css: DEFAULT_CARD_CSS });
   const customTypeInstances = new Map<string, Notetype>();
 
-  const getCustomNotetypeInstance = (def: CustomNoteType): Notetype => {
+  const getNotetypeInstance = (def: CustomNoteType): Notetype => {
     const existing = customTypeInstances.get(def.id);
     if (existing) return existing;
 
     const instance = new Notetype({
+      id: resolveAnkiNotetypeId(def),
       name: def.name,
       type: def.kind,
       css: def.css || DEFAULT_CARD_CSS,
@@ -274,6 +297,25 @@ export async function exportCardsToApkg(
     });
     customTypeInstances.set(def.id, instance);
     return instance;
+  };
+
+  // Match builtin cards to the user's real imported Anki note types when available
+  const findMatchingSyncedType = (builtin: string): CustomNoteType | undefined => {
+    if (builtin === "cloze") {
+      return customNoteTypes.find((nt) => nt.ankiId && nt.kind === "cloze");
+    }
+    if (builtin === "basic_reversed") {
+      return (
+        customNoteTypes.find(
+          (nt) => nt.ankiId && nt.kind === "normal" && nt.templates.length >= 2,
+        ) ?? customNoteTypes.find((nt) => nt.ankiId && nt.kind === "normal")
+      );
+    }
+    return (
+      customNoteTypes.find(
+        (nt) => nt.ankiId && nt.kind === "normal" && nt.templates.length === 1,
+      ) ?? customNoteTypes.find((nt) => nt.ankiId && nt.kind === "normal")
+    );
   };
 
   const decksMap = new Map<string, Deck>();
@@ -295,58 +337,27 @@ export async function exportCardsToApkg(
       pkg.addDeck(deck);
     }
 
-    let notetype: Notetype;
-    let fields: string[];
-
+    let resolvedDef: CustomNoteType | undefined;
     if (isBuiltinNoteType(card.noteType)) {
-      notetype =
-        card.noteType === "cloze"
-          ? clozeType
-          : card.noteType === "basic_reversed"
-            ? reversedType
-            : basicType;
-      fields = await Promise.all([
-        normalizeForAnkiAsync(card.front, enableTypst, typstHeader, mediaList, referencedFilenames),
-        normalizeForAnkiAsync(card.back, enableTypst, typstHeader, mediaList, referencedFilenames),
-      ]);
+      resolvedDef = findMatchingSyncedType(card.noteType);
     } else {
-      const customDef = customNoteTypes.find((nt) => nt.id === card.noteType);
-      if (customDef) {
-        notetype = getCustomNotetypeInstance(customDef);
-        fields = await Promise.all(
-          customDef.fields.map((fieldName, idx) => {
-            const raw =
-              card.fieldValues?.[fieldName] ??
-              (idx === 0 ? card.front : idx === 1 ? card.back : "");
-            return normalizeForAnkiAsync(
-              raw,
-              enableTypst,
-              typstHeader,
-              mediaList,
-              referencedFilenames,
-            );
-          }),
-        );
-      } else {
-        notetype = basicType;
-        fields = await Promise.all([
-          normalizeForAnkiAsync(
-            card.front,
-            enableTypst,
-            typstHeader,
-            mediaList,
-            referencedFilenames,
-          ),
-          normalizeForAnkiAsync(
-            card.back,
-            enableTypst,
-            typstHeader,
-            mediaList,
-            referencedFilenames,
-          ),
-        ]);
-      }
+      resolvedDef = customNoteTypes.find((nt) => nt.id === card.noteType);
     }
+
+    if (!resolvedDef) {
+      throw new Error(
+        `O card "${card.id.slice(0, 8)}" usa um tipo de nota não sincronizado. Importe seu .apkg/.colpkg em "Tipos" e selecione o tipo correspondente.`,
+      );
+    }
+
+    const notetype = getNotetypeInstance(resolvedDef);
+    const fields = await Promise.all(
+      resolvedDef.fields.map((fieldName, idx) => {
+        const raw =
+          card.fieldValues?.[fieldName] ?? (idx === 0 ? card.front : idx === 1 ? card.back : "");
+        return normalizeForAnkiAsync(raw, enableTypst, typstHeader, mediaList, referencedFilenames);
+      }),
+    );
 
     const note = new Note({
       notetype,

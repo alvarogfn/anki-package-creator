@@ -127,19 +127,34 @@ function escapeHtml(text: string): string {
 
 function isNeutralDarkColor(value: string): boolean {
   const normalized = value.trim().toLowerCase().replace(/\s+/g, "");
-  return (
-    normalized === "#000" ||
-    normalized === "#000000" ||
-    normalized === "#1c1917" ||
-    normalized === "#111" ||
-    normalized === "#111111" ||
-    normalized === "#0c0a09" ||
-    normalized === "#18181b" ||
-    normalized === "#0f172a" ||
-    normalized === "black" ||
-    normalized === "rgb(0,0,0)" ||
-    normalized === "rgb(28,25,23)"
-  );
+  if (normalized === "black" || normalized === "currentcolor") {
+    return normalized === "black";
+  }
+
+  let r: number;
+  let g: number;
+  let b: number;
+
+  if (/^#[0-9a-f]{3}$/.test(normalized)) {
+    r = Number.parseInt(normalized[1] + normalized[1], 16);
+    g = Number.parseInt(normalized[2] + normalized[2], 16);
+    b = Number.parseInt(normalized[3] + normalized[3], 16);
+  } else if (/^#[0-9a-f]{6}$/.test(normalized)) {
+    r = Number.parseInt(normalized.slice(1, 3), 16);
+    g = Number.parseInt(normalized.slice(3, 5), 16);
+    b = Number.parseInt(normalized.slice(5, 7), 16);
+  } else {
+    const rgbMatch = /^rgba?\((\d+),(\d+),(\d+)/.exec(normalized);
+    if (!rgbMatch) return false;
+    r = Number.parseInt(rgbMatch[1] ?? "255", 10);
+    g = Number.parseInt(rgbMatch[2] ?? "255", 10);
+    b = Number.parseInt(rgbMatch[3] ?? "255", 10);
+  }
+
+  // Match black and near-black neutral charcoal colors (e.g. #000000, #1c1917)
+  const maxChannel = Math.max(r, g, b);
+  const spread = maxChannel - Math.min(r, g, b);
+  return maxChannel <= 55 && spread <= 18;
 }
 
 /**
@@ -177,6 +192,9 @@ function stripTypstSvgBloat(svgMarkup: string): string {
   for (const defs of Array.from(svgEl.querySelectorAll("defs"))) {
     if (!defs.children.length) defs.remove();
   }
+
+  // Set currentColor on root <svg> so Anki WebView/WKWebView always inherits light/dark text color
+  svgEl.setAttribute("fill", "currentColor");
 
   // Clean internal metadata/attributes and convert neutral dark colors to `currentColor`
   const attrsToStrip = ["data-tid", "data-width", "data-height", "xmlns:h5"];
