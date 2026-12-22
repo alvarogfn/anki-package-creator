@@ -9,6 +9,7 @@ import {
 } from "../lib/mediaStorage";
 import { type MediaAsset } from "../lib/schemas";
 import { createId } from "../lib/storage";
+import { MediaPreviewModal } from "./MediaPreviewModal";
 
 interface MediaLibraryPaneProps {
   media: MediaAsset[];
@@ -35,6 +36,7 @@ export function MediaLibraryPane({
   const [isUploading, setIsUploading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
+  const [previewAsset, setPreviewAsset] = useState<MediaAsset | null>(null);
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
@@ -159,17 +161,19 @@ export function MediaLibraryPane({
                   </form>
                 ) : (
                   <>
-                    <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      title={`Visualizar ${asset.filename}`}
+                      onClick={() => setPreviewAsset(asset)}
+                      className="flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-left transition-colors hover:text-stone-950"
+                    >
                       <span className="shrink-0 rounded bg-stone-200/80 px-1 py-0.5 font-mono text-[9px] font-semibold text-stone-700">
                         {getKindBadge(asset)}
                       </span>
-                      <span
-                        title={asset.filename}
-                        className="min-w-0 flex-1 truncate font-mono text-[11px] text-stone-800"
-                      >
+                      <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-stone-800 underline-offset-2 hover:underline">
                         {asset.filename}
                       </span>
-                    </div>
+                    </button>
 
                     <div className="flex items-center justify-between gap-1 text-[10px] text-stone-500">
                       <span>{formatFileSize(asset.size)}</span>
@@ -214,6 +218,12 @@ export function MediaLibraryPane({
       <p className="m-0 text-[10px] leading-snug text-stone-400">
         CSS opcional: <code className="font-mono">[[media:arq | width: 240px]]</code>
       </p>
+
+      <MediaPreviewModal
+        asset={previewAsset}
+        onClose={() => setPreviewAsset(null)}
+        onInsertMediaRef={onInsertMediaRef}
+      />
     </section>
   );
 }
