@@ -14,7 +14,7 @@ interface HistoryModalProps {
   onOpenChange: (open: boolean) => void;
   onRestore: (revision: CardRevision) => void;
   open: boolean;
-  selectedCardId: string | null;
+  selectedCardId: null | string;
 }
 
 function stripPreviewText(html: string): string {

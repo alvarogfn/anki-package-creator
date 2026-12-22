@@ -16,7 +16,7 @@ interface ModalProps {
   description?: string;
   onOpenChange: (open: boolean) => void;
   open: boolean;
-  size?: "sm" | "md" | "lg";
+  size?: "lg" | "md" | "sm";
   title: string;
 }
 

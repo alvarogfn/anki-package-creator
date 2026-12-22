@@ -9,7 +9,7 @@ interface BackupModalProps {
   onClearAll: () => void;
   onOpenChange: (open: boolean) => void;
   onResetSamples: () => void;
-  onRestoreBackup: (payload: BackupPayload, mode: "replace" | "merge") => void;
+  onRestoreBackup: (payload: BackupPayload, mode: "merge" | "replace") => void;
   open: boolean;
   workspace: WorkspaceData;
 }
@@ -37,7 +37,7 @@ export function BackupModal({
 }: BackupModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
-  const [feedback, setFeedback] = useState<{ message: string; type: "ok" | "error" } | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; type: "error" | "ok" } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
   function handleExport() {
@@ -189,7 +189,7 @@ export function BackupModal({
             className="btn-secondary px-3 py-1.5 text-xs"
             onClick={() => {
               onResetSamples();
-              setFeedback({ type: "ok", message: "Cards de exemplo restaurados." });
+              setFeedback({ message: "Cards de exemplo restaurados.", type: "ok" });
             }}
             type="button"
           >
@@ -204,7 +204,7 @@ export function BackupModal({
                 onClick={() => {
                   onClearAll();
                   setConfirmClear(false);
-                  setFeedback({ type: "ok", message: "Todos os dados locais foram limpos." });
+                  setFeedback({ message: "Todos os dados locais foram limpos.", type: "ok" });
                 }}
                 type="button"
               >

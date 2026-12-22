@@ -25,18 +25,18 @@ const BLOCK_META: Record<
     placeholder: "\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}",
   },
   "typst-doc": {
-    label: "Typst Doc",
+    accent: "typst",
     delims: "$$ $$",
+    label: "Typst Doc",
     lang: "typst",
     placeholder: "#cetz.canvas({\n  import cetz.draw: *\n  ...\n})",
-    accent: "typst",
   },
   "typst-math-block": {
-    label: "Typst Math",
+    accent: "typst",
     delims: "$ $",
+    label: "Typst Math",
     lang: "typst",
     placeholder: "integral_0^1 x^2 dif x = 1/3",
-    accent: "typst",
   },
 };
 

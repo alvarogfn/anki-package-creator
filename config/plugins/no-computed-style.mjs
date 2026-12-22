@@ -35,19 +35,6 @@ function isGetComputedStyleCallee(calleeNode) {
 }
 
 export const noComputedStyleRule = defineRule({
-  meta: {
-    docs: {
-      description:
-        "Proíbe getComputedStyle em testes para evitar asserções acopladas ao CSS gerado.",
-    },
-    messages: {
-      noComputedStyle:
-        "Não use 'getComputedStyle' em testes para verificar CSS gerado. Para regressão visual/estilos, use snapshots visuais quando configurados. Caso contrário, teste apenas comportamento, acessibilidade (roles/ARIA) e estado visível da UI.",
-    },
-    schema: [],
-    type: "problem",
-  },
-
   createOnce(context) {
     return {
       CallExpression(node) {
@@ -101,5 +88,18 @@ export const noComputedStyleRule = defineRule({
         }
       },
     };
+  },
+
+  meta: {
+    docs: {
+      description:
+        "Proíbe getComputedStyle em testes para evitar asserções acopladas ao CSS gerado.",
+    },
+    messages: {
+      noComputedStyle:
+        "Não use 'getComputedStyle' em testes para verificar CSS gerado. Para regressão visual/estilos, use snapshots visuais quando configurados. Caso contrário, teste apenas comportamento, acessibilidade (roles/ARIA) e estado visível da UI.",
+    },
+    schema: [],
+    type: "problem",
   },
 });

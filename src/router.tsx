@@ -8,22 +8,22 @@ import { NotFoundPage } from "pages/not-found-page";
 export const router = createBrowserRouter(
   [
     {
-      path: "/",
-      Component: RootLayout,
       children: [
         {
-          index: true,
           Component: HomePage,
+          index: true,
         },
         {
-          path: "sobre",
           Component: AboutPage,
+          path: "sobre",
         },
         {
-          path: "*",
           Component: NotFoundPage,
+          path: "*",
         },
       ],
+      Component: RootLayout,
+      path: "/",
     },
   ],
   {

@@ -294,9 +294,9 @@ export async function exportCardsToApkg(
       id: resolveAnkiNotetypeId(def),
       name: def.name,
       templates: def.templates.map((tpl) => ({
+        answerFormat: tpl.answerFormat,
         name: tpl.name,
         questionFormat: tpl.questionFormat,
-        answerFormat: tpl.answerFormat,
       })),
       type: def.kind,
     });
@@ -342,8 +342,8 @@ export async function exportCardsToApkg(
     if (!deck) {
       deck = new Deck({
         config: new DeckConfig({
-          name: `${deckName} Config`,
           desiredRetention: 0.9,
+          name: `${deckName} Config`,
         }),
         description: `Gerado por Anki Package Creator (${packageName})`,
         name: deckName,

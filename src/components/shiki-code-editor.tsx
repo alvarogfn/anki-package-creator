@@ -9,7 +9,7 @@ import {
 
 interface ShikiCodeEditorProps {
   id?: string;
-  lang: "typst" | "css" | "latex";
+  lang: "css" | "latex" | "typst";
   onChange: (value: string) => void;
   placeholder?: string;
   rows?: number;
