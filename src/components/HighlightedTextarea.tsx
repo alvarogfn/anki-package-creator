@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+
 import {
   getActiveAppTheme,
   observeThemeChange,

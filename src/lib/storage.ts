@@ -1,4 +1,5 @@
 import localforage from "localforage";
+
 import { DEFAULT_TYPST_HEADER, type WorkspaceData, WorkspaceDataSchema } from "./schemas";
 
 const STORAGE_KEY = "workspace_v1";

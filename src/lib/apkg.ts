@@ -1,6 +1,7 @@
 import { Collection, Deck, DeckConfig, Note, Notetype, Package } from "ankipack";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm-browser.wasm?url";
+
 import {
   extractReferencedMediaFilenames,
   loadMediaBytes,

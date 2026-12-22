@@ -1,6 +1,8 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $createParagraphNode, $createTextNode, $getNodeByKey, type NodeKey } from "lexical";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
 import {
   getActiveAppTheme,
   highlightStandaloneCode,

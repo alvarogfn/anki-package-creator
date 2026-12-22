@@ -1,4 +1,5 @@
 import { $typst } from "@myriaddreamin/typst.ts";
+
 import { DEFAULT_TYPST_HEADER } from "./schemas";
 
 const COMPILER_WASM_URL =

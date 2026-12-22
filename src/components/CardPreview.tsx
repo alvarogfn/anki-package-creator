@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+
 import { hasMathJax, renderCardHtml } from "../lib/mathjax";
 import {
   getNoteTypeLabel,
