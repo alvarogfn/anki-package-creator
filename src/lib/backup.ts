@@ -4,8 +4,6 @@ export function downloadBackupJson(data: WorkspaceData): string {
   const exportedAt = new Date().toISOString();
   const payload: BackupPayload = {
     app: "anki-package-creator",
-    exportedAt,
-    version: 1,
     data: {
       ...data,
       settings: {
@@ -13,6 +11,8 @@ export function downloadBackupJson(data: WorkspaceData): string {
         lastBackupAt: exportedAt,
       },
     },
+    exportedAt,
+    version: 1,
   };
 
   const json = JSON.stringify(payload, null, 2);

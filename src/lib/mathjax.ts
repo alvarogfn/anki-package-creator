@@ -138,7 +138,7 @@ function sanitizeHtmlFragment(html: string): string {
   return doc.body.innerHTML;
 }
 
-function processCloze(input: string, mode: "question" | "answer" | "plain"): string {
+function processCloze(input: string, mode: "answer" | "plain" | "question"): string {
   if (mode === "plain") {
     return input;
   }
@@ -156,7 +156,7 @@ function escapeTexText(text: string): string {
   return text.replace(/([\\{}$%#&_])/g, "\\$1");
 }
 
-function processClozeInTex(expression: string, mode: "question" | "answer" | "plain"): string {
+function processClozeInTex(expression: string, mode: "answer" | "plain" | "question"): string {
   if (mode === "plain") {
     return expression;
   }
@@ -175,7 +175,7 @@ function processClozeInTex(expression: string, mode: "question" | "answer" | "pl
 
 export function renderCardHtml(
   rawContent: string,
-  options?: { clozeMode?: "question" | "answer" | "plain"; disableDollarMath?: boolean },
+  options?: { clozeMode?: "answer" | "plain" | "question"; disableDollarMath?: boolean },
 ): string {
   const clozeMode = options?.clozeMode ?? "plain";
   const regex = options?.disableDollarMath ? MATH_TOKEN_REGEX_LATEX_ONLY : MATH_TOKEN_REGEX_ALL;

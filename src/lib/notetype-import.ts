@@ -4,7 +4,7 @@ import { createId } from "lib/storage";
 
 const textDecoder = new TextDecoder("utf-8");
 
-function readVarint(bytes: Uint8Array, offset: number): { value: number; next: number } {
+function readVarint(bytes: Uint8Array, offset: number): { next: number; value: number } {
   let result = 0;
   let shift = 0;
   let pos = offset;
@@ -14,13 +14,13 @@ function readVarint(bytes: Uint8Array, offset: number): { value: number; next: n
     result |= (byte & 0x7f) << shift;
     pos += 1;
     if ((byte & 0x80) === 0) {
-      return { value: result >>> 0, next: pos };
+      return { next: pos, value: result >>> 0 };
     }
     shift += 7;
     if (shift >= 35) break;
   }
 
-  return { value: result >>> 0, next: pos };
+  return { next: pos, value: result >>> 0 };
 }
 
 function decodeProtoFields(bytes: Uint8Array): Map<number, (number | Uint8Array)[]> {
@@ -35,7 +35,7 @@ function decodeProtoFields(bytes: Uint8Array): Map<number, (number | Uint8Array)
 
     if (fieldNumber === 0) break;
 
-    let entry: number | Uint8Array | null = null;
+    let entry: null | number | Uint8Array = null;
 
     if (wireType === 0) {
       const val = readVarint(bytes, pos);
@@ -105,39 +105,39 @@ export async function importNoteTypesFromApkg(
       .map((t) => {
         const tplMap = decodeProtoFields(t.config);
         return {
+          answerFormat: getStringField(tplMap, 2),
           name: t.name.trim() || `Card ${t.ord + 1}`,
           questionFormat: getStringField(tplMap, 1),
-          answerFormat: getStringField(tplMap, 2),
         };
       });
 
     if (fields.length === 0) continue;
 
-    const kind: "normal" | "cloze" = kindCode === 1 ? "cloze" : "normal";
+    const kind: "cloze" | "normal" = kindCode === 1 ? "cloze" : "normal";
     const safeTemplates =
       templates.length > 0
         ? templates
         : [
             {
-              name: "Card 1",
-              questionFormat: kind === "cloze" ? `{{cloze:${fields[0]}}}` : `{{${fields[0]}}}`,
               answerFormat:
                 kind === "cloze"
                   ? `{{cloze:${fields[0]}}}`
                   : `{{FrontSide}}<hr id="answer">${fields[1] ? `{{${fields[1]}}}` : ""}`,
+              name: "Card 1",
+              questionFormat: kind === "cloze" ? `{{cloze:${fields[0]}}}` : `{{${fields[0]}}}`,
             },
           ];
 
     imported.push({
-      id: createId(),
       ankiId: String(ntRow.id),
-      name: ntRow.name.trim() || `Tipo importado (.${sourceTag})`,
-      kind,
-      fields,
-      templates: safeTemplates,
-      css,
-      source: sourceTag,
       createdAt: now,
+      css,
+      fields,
+      id: createId(),
+      kind,
+      name: ntRow.name.trim() || `Tipo importado (.${sourceTag})`,
+      source: sourceTag,
+      templates: safeTemplates,
     });
   }
 
