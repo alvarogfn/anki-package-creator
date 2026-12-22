@@ -4,18 +4,24 @@ import { CardContextMenu } from "../components/CardContextMenu";
 import { FieldPreviewBox } from "../components/FieldPreviewBox";
 import { HistoryModal } from "../components/HistoryModal";
 import { LexicalFieldEditor } from "../components/LexicalFieldEditor";
+import { MediaLibraryPane } from "../components/MediaLibraryPane";
 import { Modal } from "../components/Modal";
 import { NoteTypesModal } from "../components/NoteTypesModal";
+import { TypstConfigModal } from "../components/TypstConfigModal";
 import { TypstToggle } from "../components/TypstToggle";
 import { exportCardsToApkg } from "../lib/apkg";
 import { hasMathJax } from "../lib/mathjax";
+import { deleteMediaBytes } from "../lib/mediaStorage";
 import {
+  DEFAULT_TYPST_HEADER,
+  getCardDisplayId,
   getNoteTypeLabel,
   isBuiltinNoteType,
   type BackupPayload,
   type CardNoteType,
   type CardRevision,
   type CustomNoteType,
+  type MediaAsset,
   type StudyCard,
   type WorkspaceData,
 } from "../lib/schemas";
@@ -91,6 +97,7 @@ export function HomePage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [noteTypesOpen, setNoteTypesOpen] = useState(false);
+  const [typstConfigOpen, setTypstConfigOpen] = useState(false);
   const [deleteTargetCard, setDeleteTargetCard] = useState<StudyCard | null>(null);
 
   // Floating context menu state (long-press / right-click on card list item)
@@ -593,6 +600,8 @@ export function HomePage() {
     try {
       await exportCardsToApkg(cardsToExport, workspace.settings.packageName, workspace.noteTypes, {
         enableTypst: workspace.settings.enableTypst,
+        typstHeader: workspace.settings.typstHeader,
+        media: workspace.media,
       });
       setToast({
         type: "ok",
@@ -644,6 +653,10 @@ export function HomePage() {
     for (const nt of workspace.noteTypes) typesById.set(nt.id, nt);
     for (const nt of payload.data.noteTypes) typesById.set(nt.id, nt);
 
+    const mediaById = new Map<string, MediaAsset>();
+    for (const item of workspace.media) mediaById.set(item.id, item);
+    for (const item of payload.data.media) mediaById.set(item.id, item);
+
     const mergedCards = Array.from(cardsById.values());
     const nextSelected = mergedCards.find((c) => c.id === selectedCardId) ?? mergedCards[0] ?? null;
     setSelectedCardId(nextSelected?.id ?? null);
@@ -656,6 +669,7 @@ export function HomePage() {
         cards: mergedCards,
         history: Array.from(historyById.values()),
         noteTypes: Array.from(typesById.values()),
+        media: Array.from(mediaById.values()),
         settings: {
           ...workspace.settings,
           lastBackupAt: now,
@@ -681,11 +695,13 @@ export function HomePage() {
       cards: [],
       history: [],
       noteTypes: [],
+      media: [],
       settings: {
         packageName: "anki-package-creator",
         defaultDeck: "Geral",
         lastBackupAt: null,
         enableTypst: false,
+        typstHeader: DEFAULT_TYPST_HEADER,
       },
     };
     setSelectedCardId(null);
@@ -699,6 +715,92 @@ export function HomePage() {
     });
     setIsDirty(false);
     setWorkspace(empty);
+  }
+
+  async function handleSaveTypstHeader(nextHeader: string) {
+    if (!workspace) return;
+    await persist({
+      ...workspace,
+      settings: {
+        ...workspace.settings,
+        typstHeader: nextHeader,
+      },
+    });
+  }
+
+  async function handleUploadMedia(assets: MediaAsset[]) {
+    if (!workspace || assets.length === 0) return;
+    await persist(
+      {
+        ...workspace,
+        media: [...assets, ...workspace.media],
+      },
+      `${assets.length} arquivo(s) de mídia adicionado(s).`,
+    );
+  }
+
+  async function handleRenameMedia(asset: MediaAsset, newBaseName: string, newFilename: string) {
+    if (!workspace) return;
+    const oldToken = `[[media:${asset.filename}]]`;
+    const newToken = `[[media:${newFilename}]]`;
+
+    const nextMedia = workspace.media.map((item) =>
+      item.id === asset.id ? { ...item, baseName: newBaseName, filename: newFilename } : item,
+    );
+
+    const replaceInStr = (text: string) =>
+      text
+        .replaceAll(oldToken, newToken)
+        .replaceAll(`src="${asset.filename}"`, `src="${newFilename}"`);
+
+    const nextCards = workspace.cards.map((card) => ({
+      ...card,
+      front: replaceInStr(card.front),
+      back: replaceInStr(card.back),
+      fieldValues: card.fieldValues
+        ? Object.fromEntries(Object.entries(card.fieldValues).map(([k, v]) => [k, replaceInStr(v)]))
+        : card.fieldValues,
+    }));
+
+    setDraft((prev) => ({
+      ...prev,
+      front: replaceInStr(prev.front),
+      back: replaceInStr(prev.back),
+      fieldValues: Object.fromEntries(
+        Object.entries(prev.fieldValues).map(([k, v]) => [k, replaceInStr(v)]),
+      ),
+    }));
+
+    await persist(
+      {
+        ...workspace,
+        media: nextMedia,
+        cards: nextCards,
+      },
+      `Arquivo renomeado para ${newFilename}.`,
+    );
+  }
+
+  async function handleDeleteMedia(asset: MediaAsset) {
+    if (!workspace) return;
+    await deleteMediaBytes(asset.id);
+    await persist(
+      {
+        ...workspace,
+        media: workspace.media.filter((item) => item.id !== asset.id),
+      },
+      `Mídia "${asset.filename}" removida.`,
+    );
+  }
+
+  function handleInsertMediaFromSidebar(filename: string) {
+    const token = `[[media:${filename}]]`;
+    setDraft((prev) => ({
+      ...prev,
+      front: prev.front ? `${prev.front} ${token}` : token,
+    }));
+    setIsDirty(true);
+    setToast({ type: "ok", message: `Referência ${filename} inserida na Frente.` });
   }
 
   function wrapCodeDelimiter(field: "front" | "back", prefix: string, suffix: string) {
@@ -834,6 +936,15 @@ export function HomePage() {
           />
 
           <button
+            id="btn-open-typst-config"
+            type="button"
+            onClick={() => setTypstConfigOpen(true)}
+            className="btn-secondary px-3 py-1.5 text-xs"
+          >
+            Configurar Typst
+          </button>
+
+          <button
             id="btn-open-notetypes"
             type="button"
             onClick={() => setNoteTypesOpen(true)}
@@ -886,125 +997,155 @@ export function HomePage() {
         </div>
       ) : null}
 
-      {/* Grid principal: sidebar sticky + editor ocupando largura total com preview abaixo de cada campo */}
+      {/* Grid principal: sidebar sticky dividida horizontalmente (VS Code style) + editor largura total */}
       <div className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
-        {/* Lista sticky de cards à esquerda */}
         <aside
-          aria-label="Lista de cards criados"
-          className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]"
+          aria-label="Cards e biblioteca de mídia"
+          className="flex flex-col divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white p-3 shadow-xs lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
-              Cards ({workspace.cards.length})
-            </h2>
-            <div className="flex items-center gap-1">
-              <button
-                id="btn-sidebar-import-types"
-                type="button"
-                onClick={() => setNoteTypesOpen(true)}
-                className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
-              >
-                + Importar / Criar
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateCard}
-                className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-50"
-              >
-                + Criar
-              </button>
+          {/* Metade superior: Lista compacta de cards exibindo ID e snippet */}
+          <section
+            aria-label="Lista de cards criados"
+            className="flex min-h-0 flex-1 flex-col gap-2 pb-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                Cards ({workspace.cards.length})
+              </h2>
+              <div className="flex items-center gap-0.5">
+                <button
+                  id="btn-sidebar-import-types"
+                  type="button"
+                  onClick={() => setNoteTypesOpen(true)}
+                  className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
+                >
+                  + Tipo
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateCard}
+                  className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-50"
+                >
+                  + Criar
+                </button>
+              </div>
             </div>
-          </div>
 
-          <input
-            id="card-search-input"
-            type="search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Buscar cards…"
-            className="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
-          />
+            <input
+              id="card-search-input"
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Buscar cards…"
+              className="w-full rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+            />
 
-          <p className="m-0 text-[11px] text-stone-400">
-            Segure ou clique com o botão direito em um card para abrir ações.
-          </p>
+            <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-0.5">
+              {filteredCards.length === 0 ? (
+                <li className="rounded-lg border border-dashed border-stone-200 p-3 text-center text-[11px] text-stone-500">
+                  Nenhum card encontrado.
+                </li>
+              ) : (
+                filteredCards.map((card) => {
+                  const isSelected = card.id === selectedCardId;
+                  const mathBadge =
+                    hasMathJax(card.front, { disableDollarMath: workspace.settings.enableTypst }) ||
+                    hasMathJax(card.back, { disableDollarMath: workspace.settings.enableTypst });
+                  const displayId = getCardDisplayId(card);
+                  return (
+                    <li key={card.id}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCard(card)}
+                        onPointerDown={(event) => handleCardPointerDown(event, card)}
+                        onPointerMove={handleCardPointerMove}
+                        onPointerUp={cancelLongPress}
+                        onPointerLeave={cancelLongPress}
+                        onPointerCancel={cancelLongPress}
+                        onContextMenu={(event) => handleCardContextMenu(event, card)}
+                        className={[
+                          "flex w-full cursor-pointer select-none flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors",
+                          isSelected
+                            ? "border-stone-900 bg-stone-900 text-stone-50"
+                            : "border-stone-200 bg-stone-50/70 text-stone-900 hover:border-stone-300 hover:bg-white",
+                        ].join(" ")}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span
+                            className={[
+                              "font-mono text-[10px] font-semibold tracking-wide",
+                              isSelected ? "text-amber-300" : "text-stone-700",
+                            ].join(" ")}
+                          >
+                            ID: {displayId}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {mathBadge ? (
+                              <span
+                                className={[
+                                  "rounded px-1 font-mono text-[9px] font-medium",
+                                  isSelected
+                                    ? "bg-amber-500/20 text-amber-200"
+                                    : "bg-amber-50 text-amber-800",
+                                ].join(" ")}
+                              >
+                                fx
+                              </span>
+                            ) : null}
+                            <span
+                              className={[
+                                "rounded px-1 py-0.2 text-[9px]",
+                                isSelected
+                                  ? "bg-stone-700 text-stone-200"
+                                  : "bg-stone-200/80 text-stone-600",
+                              ].join(" ")}
+                            >
+                              {getNoteTypeLabel(card.noteType, customNoteTypes)}
+                            </span>
+                          </div>
+                        </div>
 
-          <ul className="m-0 flex list-none flex-col gap-2 overflow-y-auto p-0 pr-0.5">
-            {filteredCards.length === 0 ? (
-              <li className="rounded-xl border border-dashed border-stone-200 p-4 text-center text-xs text-stone-500">
-                Nenhum card encontrado.
-              </li>
-            ) : (
-              filteredCards.map((card) => {
-                const isSelected = card.id === selectedCardId;
-                const mathBadge = hasMathJax(card.front) || hasMathJax(card.back);
-                return (
-                  <li key={card.id}>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectCard(card)}
-                      onPointerDown={(event) => handleCardPointerDown(event, card)}
-                      onPointerMove={handleCardPointerMove}
-                      onPointerUp={cancelLongPress}
-                      onPointerLeave={cancelLongPress}
-                      onPointerCancel={cancelLongPress}
-                      onContextMenu={(event) => handleCardContextMenu(event, card)}
-                      className={[
-                        "flex w-full cursor-pointer select-none flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors",
-                        isSelected
-                          ? "border-stone-900 bg-stone-900 text-stone-50"
-                          : "border-stone-200 bg-stone-50/70 text-stone-900 hover:border-stone-300 hover:bg-white",
-                      ].join(" ")}
-                    >
-                      <span className="line-clamp-2 text-xs font-medium leading-snug">
-                        {stripSnippet(card.front)}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className={[
-                            "truncate text-[10px] font-medium",
+                            "line-clamp-1 text-[11px] leading-snug",
                             isSelected ? "text-stone-300" : "text-stone-500",
                           ].join(" ")}
                         >
-                          {card.deck}
+                          {stripSnippet(card.front)}
                         </span>
-                        <span
-                          className={[
-                            "ml-auto rounded px-1.5 py-0.5 text-[10px]",
-                            isSelected
-                              ? "bg-stone-700 text-stone-100"
-                              : "bg-stone-200/80 text-stone-700",
-                          ].join(" ")}
-                        >
-                          {getNoteTypeLabel(card.noteType, customNoteTypes)}
-                        </span>
-                        {mathBadge ? (
-                          <span
-                            className={[
-                              "rounded px-1.5 py-0.5 font-mono text-[10px] font-medium",
-                              isSelected
-                                ? "bg-amber-500/20 text-amber-200"
-                                : "bg-amber-50 text-amber-800",
-                            ].join(" ")}
-                          >
-                            fx
-                          </span>
-                        ) : null}
-                      </div>
-                    </button>
-                  </li>
-                );
-              })
-            )}
-          </ul>
+                      </button>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </section>
+
+          {/* Metade inferior: Biblioteca de arquivos de mídia */}
+          <MediaLibraryPane
+            media={workspace.media}
+            onUploadMedia={(assets) => void handleUploadMedia(assets)}
+            onRenameMedia={(asset, baseName, filename) =>
+              void handleRenameMedia(asset, baseName, filename)
+            }
+            onDeleteMedia={(asset) => void handleDeleteMedia(asset)}
+            onInsertMediaRef={handleInsertMediaFromSidebar}
+          />
         </aside>
 
         {/* Editor ocupando toda a largura restante, com preview imediatamente abaixo de cada campo */}
         <section className="flex min-w-0 flex-col gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
-              Editor do card
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                Editor do card
+              </h2>
+              {selectedCard ? (
+                <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[11px] font-medium text-stone-600">
+                  ID: {getCardDisplayId(selectedCard)}
+                </span>
+              ) : null}
+            </div>
             <div
               role="tablist"
               aria-label="Modo de edição"
@@ -1110,6 +1251,7 @@ export function HomePage() {
                         label={fieldName}
                         value={val}
                         typstEnabled={workspace.settings.enableTypst}
+                        media={workspace.media}
                         placeholder={`Digite o conteúdo para ${fieldName}…`}
                         onChange={(html) => updateCustomField(fieldName, html, idx)}
                       />
@@ -1132,6 +1274,8 @@ export function HomePage() {
                       content={val}
                       isCloze={isClozeCard && idx === 0}
                       typstEnabled={workspace.settings.enableTypst}
+                      typstHeader={workspace.settings.typstHeader}
+                      media={workspace.media}
                     />
                   </div>
                 );
@@ -1147,6 +1291,7 @@ export function HomePage() {
                     label={isClozeCard ? "Texto (use {{c1::...}})" : "Frente"}
                     value={draft.front}
                     typstEnabled={workspace.settings.enableTypst}
+                    media={workspace.media}
                     placeholder="Digite a pergunta ou clique em \(\) / \[\] para inserir MathJax…"
                     onChange={(html) => updateDraft("front", html)}
                   />
@@ -1223,6 +1368,8 @@ export function HomePage() {
                   content={draft.front}
                   isCloze={isClozeCard}
                   typstEnabled={workspace.settings.enableTypst}
+                  typstHeader={workspace.settings.typstHeader}
+                  media={workspace.media}
                 />
               </div>
 
@@ -1234,6 +1381,7 @@ export function HomePage() {
                     label={isClozeCard ? "Extra" : "Verso"}
                     value={draft.back}
                     typstEnabled={workspace.settings.enableTypst}
+                    media={workspace.media}
                     placeholder="Digite a resposta ou clique em \(\) / \[\] para inserir MathJax…"
                     onChange={(html) => updateDraft("back", html)}
                   />
@@ -1301,6 +1449,8 @@ export function HomePage() {
                   label={isClozeCard ? "Extra" : "Verso"}
                   content={draft.back}
                   typstEnabled={workspace.settings.enableTypst}
+                  typstHeader={workspace.settings.typstHeader}
+                  media={workspace.media}
                 />
               </div>
             </div>
@@ -1357,6 +1507,13 @@ export function HomePage() {
       />
 
       {/* Modais com @floating-ui/react */}
+      <TypstConfigModal
+        open={typstConfigOpen}
+        onOpenChange={setTypstConfigOpen}
+        typstHeader={workspace.settings.typstHeader}
+        onSaveHeader={(header) => void handleSaveTypstHeader(header)}
+      />
+
       <NoteTypesModal
         open={noteTypesOpen}
         onOpenChange={setNoteTypesOpen}

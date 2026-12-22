@@ -1,0 +1,107 @@
+import { useEffect, useState } from "react";
+import { DEFAULT_TYPST_HEADER } from "../lib/schemas";
+import { Modal } from "./Modal";
+
+interface TypstConfigModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  typstHeader: string;
+  onSaveHeader: (nextHeader: string) => void;
+}
+
+export function TypstConfigModal({
+  open,
+  onOpenChange,
+  typstHeader,
+  onSaveHeader,
+}: TypstConfigModalProps) {
+  const [draft, setDraft] = useState(typstHeader);
+  const isDirty = draft !== typstHeader;
+
+  useEffect(() => {
+    if (!open || !isDirty) return;
+    const timer = window.setTimeout(() => {
+      onSaveHeader(draft);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [draft, isDirty, onSaveHeader, open]);
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setDraft(typstHeader);
+        } else if (isDirty) {
+          onSaveHeader(draft);
+        }
+        onOpenChange(next);
+      }}
+      title="Configurar cabeçalho Typst"
+      description="Este preâmbulo é adicionado antes de cada documento Typst ($$ ... $$) e fórmula inline. Já inclui lilaq, cetz e cetz-plot."
+      size="lg"
+    >
+      <div className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Cabeçalho / Preâmbulo Typst
+            </span>
+            <span
+              className={[
+                "rounded px-2 py-0.5 text-[11px] font-medium",
+                isDirty ? "bg-amber-50 text-amber-800" : "bg-stone-100 text-stone-600",
+              ].join(" ")}
+            >
+              {isDirty ? "Salvando automaticamente…" : "Salvo no IndexedDB"}
+            </span>
+          </div>
+
+          <textarea
+            id="typst-header-editor"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            rows={12}
+            spellCheck={false}
+            className="w-full resize-y rounded-xl border border-stone-200 bg-stone-950 p-4 font-mono text-[13px] leading-relaxed text-stone-100 outline-none transition-colors focus:border-teal-500"
+          />
+        </label>
+
+        <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs leading-relaxed text-stone-600">
+          <strong>Dica:</strong> blocos{" "}
+          <code className="rounded bg-stone-200/80 px-1 font-mono text-[11px]">$$ ... $$</code> são
+          compilados como um <strong>documento Typst completo</strong> (você pode usar gráficos com{" "}
+          <code className="font-mono text-[11px]">lq</code>, desenhos com{" "}
+          <code className="font-mono text-[11px]">cetz</code>, tabelas, diagramas e matemática). Na
+          exportação <code>.apkg</code>, tudo vira SVG embutido.
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3">
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(DEFAULT_TYPST_HEADER);
+              onSaveHeader(DEFAULT_TYPST_HEADER);
+            }}
+            className="btn-secondary px-3 py-1.5 text-xs"
+          >
+            Restaurar padrão
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isDirty) {
+                onSaveHeader(draft);
+              }
+              onOpenChange(false);
+            }}
+            className="btn-primary px-4 py-1.5 text-xs"
+          >
+            Concluir
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

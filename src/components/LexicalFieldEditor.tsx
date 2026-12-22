@@ -17,7 +17,9 @@ import {
   type EditorState,
   type TextFormatType,
 } from "lexical";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { isVideoAsset } from "../lib/mediaStorage";
+import { type MediaAsset } from "../lib/schemas";
 
 interface LexicalFieldEditorProps {
   id: string;
@@ -25,6 +27,7 @@ interface LexicalFieldEditorProps {
   value: string;
   placeholder: string;
   typstEnabled?: boolean;
+  media?: MediaAsset[];
   onChange: (html: string) => void;
 }
 
@@ -77,9 +80,105 @@ function SyncExternalValuePlugin({
   return null;
 }
 
-function LexicalToolbar({ typstEnabled }: { typstEnabled: boolean }) {
+function MediaAutocompletePlugin({ media }: { media: MediaAsset[] }) {
+  const [editor] = useLexicalComposerContext();
+  const [query, setQuery] = useState<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const matches = useMemo(() => {
+    if (query === null) return [];
+    const q = query.trim().toLowerCase();
+    return media.filter((item) => item.filename.toLowerCase().includes(q)).slice(0, 6);
+  }, [media, query]);
+
+  useEffect(() => {
+    return editor.registerUpdateListener(({ editorState }) => {
+      editorState.read(() => {
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection) || !selection.isCollapsed()) {
+          setQuery(null);
+          return;
+        }
+        const anchorNode = selection.anchor.getNode();
+        const text = anchorNode.getTextContent().slice(0, selection.anchor.offset);
+        const match = /(?:^|\s)@([^\s]*)$/.exec(text);
+        if (match) {
+          setQuery(match[1] ?? "");
+          setActiveIndex(0);
+        } else {
+          setQuery(null);
+        }
+      });
+    });
+  }, [editor]);
+
+  function selectMedia(asset: MediaAsset) {
+    editor.update(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection) || !selection.isCollapsed()) return;
+
+      const anchor = selection.anchor;
+      const node = anchor.getNode();
+      const text = node.getTextContent();
+      const before = text.slice(0, anchor.offset);
+      const match = /@([^\s]*)$/.exec(before);
+      const token = `[[media:${asset.filename}]]`;
+
+      if (match && match.index !== undefined) {
+        const startOffset = match.index;
+        const endOffset = anchor.offset;
+        selection.anchor.set(anchor.key, startOffset, anchor.type);
+        selection.focus.set(anchor.key, endOffset, anchor.type);
+        selection.insertText(token);
+      } else {
+        selection.insertText(token);
+      }
+    });
+    setQuery(null);
+    editor.focus();
+  }
+
+  if (query === null || media.length === 0 || matches.length === 0) {
+    return null;
+  }
+
+  return (
+    <div
+      role="listbox"
+      aria-label="Autocomplete de mídia"
+      className="absolute right-3 bottom-2 left-3 z-20 max-h-48 overflow-y-auto rounded-xl border border-stone-200 bg-white p-1 shadow-lg"
+    >
+      {matches.map((asset, idx) => (
+        <button
+          key={asset.id}
+          type="button"
+          role="option"
+          aria-selected={idx === activeIndex}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            selectMedia(asset);
+          }}
+          className={[
+            "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors",
+            idx === activeIndex
+              ? "bg-stone-900 text-stone-50"
+              : "text-stone-700 hover:bg-stone-100",
+          ].join(" ")}
+        >
+          <span className="truncate font-mono">{asset.filename}</span>
+          <span className="shrink-0 text-[10px] opacity-75">
+            {isVideoAsset(asset) ? "Vídeo" : asset.ext === ".gif" ? "GIF" : "Imagem"}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media: MediaAsset[] }) {
   const [editor] = useLexicalComposerContext();
   const [activeColor, setActiveColor] = useState("#dc2626");
+  const [mediaMenuOpen, setMediaMenuOpen] = useState(false);
 
   function format(type: TextFormatType) {
     editor.dispatchCommand(FORMAT_TEXT_COMMAND, type);
@@ -105,7 +204,6 @@ function LexicalToolbar({ typstEnabled }: { typstEnabled: boolean }) {
         const textToInsert = `${prefix}${selectedText}${suffix}`;
         selection.insertText(textToInsert);
 
-        // Move caret immediately inside the delimiters when nothing was selected
         if (!selectedText) {
           const updatedSelection = $getSelection();
           if ($isRangeSelection(updatedSelection) && updatedSelection.isCollapsed()) {
@@ -124,8 +222,22 @@ function LexicalToolbar({ typstEnabled }: { typstEnabled: boolean }) {
     editor.focus();
   }
 
+  function insertMediaToken(filename: string) {
+    const token = `[[media:${filename}]]`;
+    editor.update(() => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) {
+        selection.insertText(token);
+      } else {
+        $getRoot().append($createTextNode(token));
+      }
+    });
+    setMediaMenuOpen(false);
+    editor.focus();
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-1 border-b border-stone-200 bg-stone-50 px-2.5 py-1.5">
+    <div className="relative flex flex-wrap items-center gap-1 border-b border-stone-200 bg-stone-50 px-2.5 py-1.5">
       <button
         type="button"
         title="Negrito"
@@ -226,7 +338,7 @@ function LexicalToolbar({ typstEnabled }: { typstEnabled: boolean }) {
         <>
           <button
             type="button"
-            title="Inserir fórmula Typst inline ($$...$$) e posicionar o cursor dentro"
+            title="Inserir fórmula Typst inline ($$...$$)"
             onClick={() => wrapWithDelimiters("$$", "$$")}
             className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
           >
@@ -234,7 +346,7 @@ function LexicalToolbar({ typstEnabled }: { typstEnabled: boolean }) {
           </button>
           <button
             type="button"
-            title="Inserir bloco Typst ($$ ... $$) e posicionar o cursor dentro"
+            title="Inserir documento Typst ($$ ... $$)"
             onClick={() => wrapWithDelimiters("$$\n", "\n$$")}
             className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
           >
@@ -251,6 +363,38 @@ function LexicalToolbar({ typstEnabled }: { typstEnabled: boolean }) {
       >
         Cloze
       </button>
+
+      <div className="relative">
+        <button
+          type="button"
+          title="Inserir referência de mídia (ou digite @ no editor)"
+          onClick={() => setMediaMenuOpen((prev) => !prev)}
+          className="toolbar-chip text-xs"
+        >
+          @ Mídia
+        </button>
+
+        {mediaMenuOpen ? (
+          <div className="absolute top-full left-0 z-30 mt-1 max-h-52 w-60 overflow-y-auto rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg">
+            {media.length === 0 ? (
+              <p className="m-0 p-2 text-[11px] text-stone-500">
+                Nenhuma mídia na biblioteca. Faça upload na barra lateral esquerda.
+              </p>
+            ) : (
+              media.map((asset) => (
+                <button
+                  key={asset.id}
+                  type="button"
+                  onClick={() => insertMediaToken(asset.filename)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-stone-700 hover:bg-stone-100"
+                >
+                  <span className="truncate font-mono">{asset.filename}</span>
+                </button>
+              ))
+            )}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -261,6 +405,7 @@ export function LexicalFieldEditor({
   value,
   placeholder,
   typstEnabled = false,
+  media = [],
   onChange,
 }: LexicalFieldEditorProps) {
   const lastEmittedRef = useRef<string>("");
@@ -304,7 +449,7 @@ export function LexicalFieldEditor({
       </label>
       <div className="overflow-hidden rounded-xl border border-stone-200 bg-white transition-colors focus-within:border-stone-400">
         <LexicalComposer initialConfig={initialConfig}>
-          <LexicalToolbar typstEnabled={typstEnabled} />
+          <LexicalToolbar typstEnabled={typstEnabled} media={media} />
           <div className="relative min-h-28 px-3.5 py-3 text-sm leading-relaxed text-stone-900">
             <RichTextPlugin
               contentEditable={
@@ -317,6 +462,7 @@ export function LexicalFieldEditor({
               }
               ErrorBoundary={LexicalErrorBoundary}
             />
+            <MediaAutocompletePlugin media={media} />
           </div>
           <HistoryPlugin />
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />

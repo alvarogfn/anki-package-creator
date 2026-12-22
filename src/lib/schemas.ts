@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+export const DEFAULT_TYPST_HEADER = `#set page(width: auto, height: auto, margin: 0.35em, fill: none)
+#set text(size: 11pt, fill: rgb("#1c1917"))
+
+#import "@preview/lilaq:0.6.0" as lq
+#import "@preview/cetz:0.5.2"
+#import "@preview/cetz-plot:0.1.4": plot, chart`;
+
 export const BuiltinNoteTypeSchema = z.enum(["basic", "basic_reversed", "cloze"]);
 export type BuiltinNoteType = z.infer<typeof BuiltinNoteTypeSchema>;
 
@@ -24,6 +31,18 @@ export const CustomNoteTypeSchema = z.object({
   createdAt: z.string().datetime(),
 });
 export type CustomNoteType = z.infer<typeof CustomNoteTypeSchema>;
+
+export const MediaAssetSchema = z.object({
+  id: z.string().min(1),
+  baseName: z.string().min(1).max(80),
+  hash: z.string().min(6).max(16),
+  ext: z.string(),
+  filename: z.string().min(1),
+  mimeType: z.string().min(1),
+  size: z.number().int().nonnegative(),
+  createdAt: z.string().datetime(),
+});
+export type MediaAsset = z.infer<typeof MediaAssetSchema>;
 
 export const CardSchema = z.object({
   id: z.string().min(1),
@@ -62,6 +81,7 @@ export const DeckSettingsSchema = z.object({
   defaultDeck: z.string().min(1).max(120),
   lastBackupAt: z.string().datetime().nullable(),
   enableTypst: z.boolean().default(false),
+  typstHeader: z.string().default(DEFAULT_TYPST_HEADER),
 });
 export type DeckSettings = z.infer<typeof DeckSettingsSchema>;
 
@@ -70,6 +90,7 @@ export const WorkspaceDataSchema = z.object({
   cards: z.array(CardSchema),
   history: z.array(CardRevisionSchema),
   noteTypes: z.array(CustomNoteTypeSchema).default([]),
+  media: z.array(MediaAssetSchema).default([]),
   settings: DeckSettingsSchema,
 });
 export type WorkspaceData = z.infer<typeof WorkspaceDataSchema>;
@@ -104,4 +125,9 @@ export function getNoteTypeLabel(id: string, customNoteTypes: CustomNoteType[]):
     return NOTE_TYPE_LABELS[id];
   }
   return customNoteTypes.find((nt) => nt.id === id)?.name ?? id;
+}
+
+export function getCardDisplayId(card: Pick<StudyCard, "id">): string {
+  const cleaned = card.id.replace(/[^a-zA-Z0-9]/g, "");
+  return cleaned.slice(0, 8).toUpperCase();
 }

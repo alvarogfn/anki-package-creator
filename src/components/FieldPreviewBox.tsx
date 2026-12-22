@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { hasMathJax, renderCardHtml } from "../lib/mathjax";
+import {
+  extractReferencedMediaFilenames,
+  replaceMediaTokensWithPreviewUrls,
+} from "../lib/mediaStorage";
+import { type MediaAsset } from "../lib/schemas";
 import { hasTypst, renderTypstTokensToSvg } from "../lib/typst";
 
 interface FieldPreviewBoxProps {
@@ -7,6 +12,8 @@ interface FieldPreviewBoxProps {
   content: string;
   isCloze?: boolean;
   typstEnabled?: boolean;
+  typstHeader?: string;
+  media?: MediaAsset[];
 }
 
 export function FieldPreviewBox({
@@ -14,12 +21,15 @@ export function FieldPreviewBox({
   content,
   isCloze = false,
   typstEnabled = false,
+  typstHeader,
+  media = [],
 }: FieldPreviewBoxProps) {
   const [clozeView, setClozeView] = useState<"question" | "answer">("question");
-  const [typstResult, setTypstResult] = useState<{ key: string; html: string } | null>(null);
+  const [asyncResult, setAsyncResult] = useState<{ key: string; html: string } | null>(null);
 
   const usesMath = hasMathJax(content, { disableDollarMath: typstEnabled });
   const usesTypst = typstEnabled && hasTypst(content);
+  const usesMedia = extractReferencedMediaFilenames(content).length > 0;
 
   const baseHtml = useMemo(
     () =>
@@ -30,33 +40,44 @@ export function FieldPreviewBox({
     [clozeView, content, isCloze, typstEnabled],
   );
 
-  const renderKey = `${typstEnabled ? "1" : "0"}:${baseHtml}`;
+  const mediaSignature = useMemo(
+    () => media.map((m) => `${m.id}:${m.filename}`).join("|"),
+    [media],
+  );
+
+  const needsAsync = usesTypst || usesMedia;
+  const renderKey = `${typstEnabled ? "1" : "0"}:${typstHeader?.length ?? 0}:${mediaSignature}:${baseHtml}`;
 
   useEffect(() => {
-    if (!usesTypst) {
+    if (!needsAsync) {
       return;
     }
 
     let cancelled = false;
-    renderTypstTokensToSvg(baseHtml)
-      .then((rendered) => {
-        if (!cancelled) {
-          setTypstResult({ key: renderKey, html: rendered });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setTypstResult({ key: renderKey, html: baseHtml });
-        }
-      });
+    (async () => {
+      let current = baseHtml;
+      if (usesMedia) {
+        current = await replaceMediaTokensWithPreviewUrls(current, media);
+      }
+      if (usesTypst) {
+        current = await renderTypstTokensToSvg(current, { typstHeader });
+      }
+      if (!cancelled) {
+        setAsyncResult({ key: renderKey, html: current });
+      }
+    })().catch(() => {
+      if (!cancelled) {
+        setAsyncResult({ key: renderKey, html: baseHtml });
+      }
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [baseHtml, renderKey, usesTypst]);
+  }, [baseHtml, media, needsAsync, renderKey, typstHeader, usesMedia, usesTypst]);
 
-  const finalHtml = usesTypst && typstResult?.key === renderKey ? typstResult.html : baseHtml;
-  const isCompilingTypst = usesTypst && typstResult?.key !== renderKey;
+  const finalHtml = needsAsync && asyncResult?.key === renderKey ? asyncResult.html : baseHtml;
+  const isCompilingTypst = usesTypst && asyncResult?.key !== renderKey;
 
   return (
     <div className="rounded-xl border border-stone-200/90 bg-stone-50/70 px-4 py-3">
@@ -73,6 +94,11 @@ export function FieldPreviewBox({
           {usesTypst ? (
             <span className="rounded bg-teal-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-teal-800">
               {isCompilingTypst ? "Typst compilando…" : "Typst SVG"}
+            </span>
+          ) : null}
+          {usesMedia ? (
+            <span className="rounded bg-stone-200/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-stone-700">
+              Mídia
             </span>
           ) : null}
         </div>

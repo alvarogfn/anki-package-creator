@@ -1,5 +1,6 @@
 import localforage from "localforage";
 import {
+  DEFAULT_TYPST_HEADER,
   type CardRevision,
   type StudyCard,
   type WorkspaceData,
@@ -77,11 +78,13 @@ export function createSeedWorkspace(): WorkspaceData {
     cards,
     history,
     noteTypes: [],
+    media: [],
     settings: {
       packageName: "anki-package-creator",
       defaultDeck: "Matemática::Álgebra",
       lastBackupAt: null,
       enableTypst: false,
+      typstHeader: DEFAULT_TYPST_HEADER,
     },
   };
 }

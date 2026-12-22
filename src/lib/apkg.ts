@@ -1,7 +1,12 @@
 import { Collection, Deck, DeckConfig, Note, Notetype, Package } from "ankipack";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm-browser.wasm?url";
-import { isBuiltinNoteType, type CustomNoteType, type StudyCard } from "./schemas";
+import {
+  extractReferencedMediaFilenames,
+  loadMediaBytes,
+  replaceMediaTokensForAnki,
+} from "./mediaStorage";
+import { isBuiltinNoteType, type CustomNoteType, type MediaAsset, type StudyCard } from "./schemas";
 import { hasTypst, renderTypstTokensToSvg } from "./typst";
 
 let sqlPromise: Promise<SqlJsStatic> | null = null;
@@ -119,25 +124,43 @@ function normalizeForAnki(content: string): string {
   return convertClassesToInlineStyles(withBreaks);
 }
 
-async function normalizeForAnkiAsync(content: string, enableTypst: boolean): Promise<string> {
+async function normalizeForAnkiAsync(
+  content: string,
+  enableTypst: boolean,
+  typstHeader: string | undefined,
+  mediaList: MediaAsset[],
+  referencedOut: Set<string>,
+): Promise<string> {
   const inlineStyled = normalizeForAnki(content);
-  if (enableTypst && hasTypst(inlineStyled)) {
-    return renderTypstTokensToSvg(inlineStyled);
+  for (const name of extractReferencedMediaFilenames(inlineStyled)) {
+    referencedOut.add(name);
   }
-  return inlineStyled;
+  const withMedia = replaceMediaTokensForAnki(inlineStyled, mediaList);
+  if (enableTypst && hasTypst(withMedia)) {
+    return renderTypstTokensToSvg(withMedia, { typstHeader });
+  }
+  return withMedia;
 }
 
 export async function exportCardsToApkg(
   cards: StudyCard[],
   packageName: string,
   customNoteTypes: CustomNoteType[] = [],
-  options?: { enableTypst?: boolean },
+  options?: {
+    enableTypst?: boolean;
+    typstHeader?: string;
+    media?: MediaAsset[];
+  },
 ): Promise<void> {
   if (cards.length === 0) {
     throw new Error("Adicione ao menos um card antes de exportar o pacote .apkg.");
   }
 
   const enableTypst = options?.enableTypst ?? false;
+  const typstHeader = options?.typstHeader;
+  const mediaList = options?.media ?? [];
+  const referencedFilenames = new Set<string>();
+
   const SQL = await getSql();
   const pkg = new Package();
 
@@ -198,8 +221,8 @@ export async function exportCardsToApkg(
             ? reversedType
             : basicType;
       fields = await Promise.all([
-        normalizeForAnkiAsync(card.front, enableTypst),
-        normalizeForAnkiAsync(card.back, enableTypst),
+        normalizeForAnkiAsync(card.front, enableTypst, typstHeader, mediaList, referencedFilenames),
+        normalizeForAnkiAsync(card.back, enableTypst, typstHeader, mediaList, referencedFilenames),
       ]);
     } else {
       const customDef = customNoteTypes.find((nt) => nt.id === card.noteType);
@@ -210,14 +233,32 @@ export async function exportCardsToApkg(
             const raw =
               card.fieldValues?.[fieldName] ??
               (idx === 0 ? card.front : idx === 1 ? card.back : "");
-            return normalizeForAnkiAsync(raw, enableTypst);
+            return normalizeForAnkiAsync(
+              raw,
+              enableTypst,
+              typstHeader,
+              mediaList,
+              referencedFilenames,
+            );
           }),
         );
       } else {
         notetype = basicType;
         fields = await Promise.all([
-          normalizeForAnkiAsync(card.front, enableTypst),
-          normalizeForAnkiAsync(card.back, enableTypst),
+          normalizeForAnkiAsync(
+            card.front,
+            enableTypst,
+            typstHeader,
+            mediaList,
+            referencedFilenames,
+          ),
+          normalizeForAnkiAsync(
+            card.back,
+            enableTypst,
+            typstHeader,
+            mediaList,
+            referencedFilenames,
+          ),
         ]);
       }
     }
@@ -230,6 +271,20 @@ export async function exportCardsToApkg(
     });
 
     deck.addNote(note);
+  }
+
+  // Attach referenced media files from IndexedDB into the .apkg archive
+  const mediaByFilename = new Map<string, MediaAsset>();
+  for (const asset of mediaList) {
+    mediaByFilename.set(asset.filename, asset);
+  }
+  for (const filename of referencedFilenames) {
+    const asset = mediaByFilename.get(filename);
+    if (!asset) continue;
+    const bytes = await loadMediaBytes(asset.id);
+    if (bytes) {
+      pkg.addMedia(asset.filename, bytes);
+    }
   }
 
   const bytes = await pkg.toUint8Array(SQL);
