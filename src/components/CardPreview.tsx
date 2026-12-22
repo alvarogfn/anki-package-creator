@@ -18,7 +18,7 @@ interface CardPreviewProps {
   tags: string[];
 }
 
-type PreviewSide = "front" | "back" | "both";
+type PreviewSide = "front" | "both";
 
 export function CardPreview({
   deck,
@@ -92,7 +92,7 @@ export function CardPreview({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
-            Preview ao vivo
+            Preview
           </h2>
           {usesMath ? (
             <span className="rounded bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-800">
@@ -109,7 +109,6 @@ export function CardPreview({
           {(
             [
               ["front", "Frente"],
-              ["back", "Verso"],
               ["both", "Ambos"],
             ] as const
           ).map(([value, label]) => (
@@ -141,30 +140,29 @@ export function CardPreview({
           </span>
         </header>
 
-        {side === "front" || side === "both" ? (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-              {isCloze ? "Pergunta (Omissão)" : "Frente"}
-            </span>
-            <div
-              className="card-preview-content text-[15px] leading-relaxed text-stone-900"
-              dangerouslySetInnerHTML={{ __html: frontHtml }}
-            />
-          </div>
-        ) : null}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+            {isCloze ? "Pergunta (Omissão)" : "Frente"}
+          </span>
+          <div
+            className="card-preview-content text-[15px] leading-relaxed text-stone-900"
+            dangerouslySetInnerHTML={{ __html: frontHtml }}
+          />
+        </div>
 
-        {side === "both" ? <hr className="m-0 border-stone-200" /> : null}
-
-        {side === "back" || side === "both" ? (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-700">
-              {noteType === "cloze" ? "Resposta + Extra" : "Verso"}
-            </span>
-            <div
-              className="card-preview-content text-[15px] leading-relaxed text-stone-900"
-              dangerouslySetInnerHTML={{ __html: backHtml }}
-            />
-          </div>
+        {side === "both" ? (
+          <>
+            <hr className="m-0 border-stone-200" />
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-700">
+                {noteType === "cloze" ? "Resposta + Extra" : "Verso"}
+              </span>
+              <div
+                className="card-preview-content text-[15px] leading-relaxed text-stone-900"
+                dangerouslySetInnerHTML={{ __html: backHtml }}
+              />
+            </div>
+          </>
         ) : null}
 
         {tags.length > 0 ? (

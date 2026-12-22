@@ -713,38 +713,25 @@ export function HomePage() {
       {/* Barra de ferramentas superior */}
       <section
         aria-label="Barra de ferramentas do pacote"
-        className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-xs"
+        className="flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap rounded-2xl border border-stone-200 bg-white px-3 py-2.5 shadow-xs"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="package-name-input">
-            Nome do pacote APKG
-          </label>
-          <input
-            id="package-name-input"
-            type="text"
-            value={workspace.settings.packageName}
-            onChange={(event) => {
-              const nextName = event.target.value;
-              void persist({
-                ...workspace,
-                settings: { ...workspace.settings, packageName: nextName },
-              });
-            }}
-            placeholder="nome-do-pacote"
-            className="w-44 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 font-mono text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white sm:w-52"
-          />
-
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             id="btn-new-card"
             type="button"
             onClick={handleCreateCard}
-            className="btn-secondary"
+            className="btn-secondary px-3 py-1.5 text-xs"
           >
             + Novo card
           </button>
 
-          <button id="btn-save-card" type="button" onClick={handleSaveCard} className="btn-primary">
-            Salvar card
+          <button
+            id="btn-save-card"
+            type="button"
+            onClick={handleSaveCard}
+            className="btn-primary px-3 py-1.5 text-xs"
+          >
+            Salvar
           </button>
 
           <button
@@ -752,7 +739,7 @@ export function HomePage() {
             type="button"
             disabled={!selectedCard}
             onClick={() => handleDuplicateCard()}
-            className="btn-secondary"
+            className="btn-secondary px-3 py-1.5 text-xs"
           >
             Duplicar
           </button>
@@ -762,14 +749,14 @@ export function HomePage() {
             type="button"
             disabled={!selectedCard}
             onClick={() => setDeleteTargetCard(selectedCard)}
-            className="btn-danger"
+            className="btn-danger px-3 py-1.5 text-xs"
           >
             Excluir
           </button>
 
           <span
             className={[
-              "rounded-md px-2 py-1 text-xs font-medium",
+              "rounded-md px-2 py-1 text-[11px] font-medium",
               isDirty ? "bg-amber-50 text-amber-800" : "bg-stone-100 text-stone-600",
             ].join(" ")}
           >
@@ -777,12 +764,12 @@ export function HomePage() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             id="btn-open-notetypes"
             type="button"
             onClick={() => setNoteTypesOpen(true)}
-            className="btn-secondary"
+            className="btn-secondary px-3 py-1.5 text-xs"
           >
             Tipos ({customNoteTypes.length})
           </button>
@@ -791,7 +778,7 @@ export function HomePage() {
             id="btn-open-history"
             type="button"
             onClick={() => setHistoryOpen(true)}
-            className="btn-secondary"
+            className="btn-secondary px-3 py-1.5 text-xs"
           >
             Histórico ({workspace.history.length})
           </button>
@@ -800,7 +787,7 @@ export function HomePage() {
             id="btn-open-backup"
             type="button"
             onClick={() => setBackupOpen(true)}
-            className="btn-secondary"
+            className="btn-secondary px-3 py-1.5 text-xs"
           >
             Backup
           </button>
@@ -810,7 +797,7 @@ export function HomePage() {
             type="button"
             disabled={isExporting || workspace.cards.length === 0}
             onClick={handleExportApkg}
-            className="btn-primary"
+            className="btn-primary px-3 py-1.5 text-xs"
           >
             {isExporting ? "Gerando .apkg…" : `Exportar .apkg (${workspace.cards.length})`}
           </button>
@@ -838,17 +825,27 @@ export function HomePage() {
           aria-label="Lista de cards criados"
           className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
               Cards ({workspace.cards.length})
             </h2>
-            <button
-              type="button"
-              onClick={handleCreateCard}
-              className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-50"
-            >
-              + Criar
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                id="btn-sidebar-import-types"
+                type="button"
+                onClick={() => setNoteTypesOpen(true)}
+                className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
+              >
+                + Importar / Criar
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateCard}
+                className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-50"
+              >
+                + Criar
+              </button>
+            </div>
           </div>
 
           <input
@@ -993,19 +990,8 @@ export function HomePage() {
                 />
               </label>
 
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="field-note-type" className="text-xs font-medium text-stone-600">
-                    Tipo de nota
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setNoteTypesOpen(true)}
-                    className="cursor-pointer text-[11px] font-medium text-amber-800 hover:underline"
-                  >
-                    + Importar / Criar
-                  </button>
-                </div>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-stone-600">Tipo de nota</span>
                 <select
                   id="field-note-type"
                   value={draft.noteType}
@@ -1027,7 +1013,7 @@ export function HomePage() {
                     </optgroup>
                   ) : null}
                 </select>
-              </div>
+              </label>
             </div>
 
             <label className="flex flex-col gap-1">

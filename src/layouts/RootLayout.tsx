@@ -1,13 +1,5 @@
 import { NavLink, Outlet } from "react-router";
 
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  [
-    "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-    isActive
-      ? "bg-stone-900 text-stone-50"
-      : "text-stone-600 hover:bg-stone-200/70 hover:text-stone-900",
-  ].join(" ");
-
 export function RootLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900">
@@ -28,14 +20,20 @@ export function RootLayout() {
             <span>Anki Package Creator</span>
           </NavLink>
 
-          <nav aria-label="Navegação principal" className="flex items-center gap-1.5">
-            <NavLink id="nav-home" to="/" end className={navLinkClass}>
-              Editor
-            </NavLink>
-            <NavLink id="nav-about" to="/sobre" className={navLinkClass}>
-              Arquitetura
-            </NavLink>
-          </nav>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-stone-500">
+              Criado por{" "}
+              <a
+                id="author-link"
+                href="https://github.com/alvarogfn"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-stone-800 underline decoration-stone-300 underline-offset-2 transition-colors hover:text-stone-950"
+              >
+                @alvarogfn
+              </a>
+            </span>
+          </div>
         </div>
       </header>
 
