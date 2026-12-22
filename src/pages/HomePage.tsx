@@ -6,6 +6,7 @@ import { HistoryModal } from "../components/HistoryModal";
 import { LexicalFieldEditor } from "../components/LexicalFieldEditor";
 import { Modal } from "../components/Modal";
 import { NoteTypesModal } from "../components/NoteTypesModal";
+import { TypstToggle } from "../components/TypstToggle";
 import { exportCardsToApkg } from "../lib/apkg";
 import { hasMathJax } from "../lib/mathjax";
 import {
@@ -590,7 +591,9 @@ export function HomePage() {
 
     setIsExporting(true);
     try {
-      await exportCardsToApkg(cardsToExport, workspace.settings.packageName, workspace.noteTypes);
+      await exportCardsToApkg(cardsToExport, workspace.settings.packageName, workspace.noteTypes, {
+        enableTypst: workspace.settings.enableTypst,
+      });
       setToast({
         type: "ok",
         message: `Pacote .apkg exportado com ${cardsToExport.length} card(s).`,
@@ -682,6 +685,7 @@ export function HomePage() {
         packageName: "anki-package-creator",
         defaultDeck: "Geral",
         lastBackupAt: null,
+        enableTypst: false,
       },
     };
     setSelectedCardId(null);
@@ -816,6 +820,19 @@ export function HomePage() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <TypstToggle
+            checked={workspace.settings.enableTypst}
+            onChange={(checked) => {
+              void persist({
+                ...workspace,
+                settings: {
+                  ...workspace.settings,
+                  enableTypst: checked,
+                },
+              });
+            }}
+          />
+
           <button
             id="btn-open-notetypes"
             type="button"
@@ -1092,6 +1109,7 @@ export function HomePage() {
                         id={`custom-field-${idx}`}
                         label={fieldName}
                         value={val}
+                        typstEnabled={workspace.settings.enableTypst}
                         placeholder={`Digite o conteúdo para ${fieldName}…`}
                         onChange={(html) => updateCustomField(fieldName, html, idx)}
                       />
@@ -1113,6 +1131,7 @@ export function HomePage() {
                       label={fieldName}
                       content={val}
                       isCloze={isClozeCard && idx === 0}
+                      typstEnabled={workspace.settings.enableTypst}
                     />
                   </div>
                 );
@@ -1127,6 +1146,7 @@ export function HomePage() {
                     id="field-front-lexical"
                     label={isClozeCard ? "Texto (use {{c1::...}})" : "Frente"}
                     value={draft.front}
+                    typstEnabled={workspace.settings.enableTypst}
                     placeholder="Digite a pergunta ou clique em \(\) / \[\] para inserir MathJax…"
                     onChange={(html) => updateDraft("front", html)}
                   />
@@ -1156,6 +1176,26 @@ export function HomePage() {
                         >
                           {"\\[\\]"}
                         </button>
+                        {workspace.settings.enableTypst ? (
+                          <>
+                            <button
+                              type="button"
+                              title="Inserir Typst inline ($$...$$)"
+                              onClick={() => wrapCodeDelimiter("front", "$$", "$$")}
+                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                            >
+                              {"$$"}
+                            </button>
+                            <button
+                              type="button"
+                              title="Inserir Typst em bloco ($$ ... $$)"
+                              onClick={() => wrapCodeDelimiter("front", "$$\n", "\n$$")}
+                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                            >
+                              {"$$ $$"}
+                            </button>
+                          </>
+                        ) : null}
                         <button
                           type="button"
                           title="Inserir omissão Cloze e posicionar o cursor dentro"
@@ -1182,6 +1222,7 @@ export function HomePage() {
                   label={isClozeCard ? "Cloze" : "Frente"}
                   content={draft.front}
                   isCloze={isClozeCard}
+                  typstEnabled={workspace.settings.enableTypst}
                 />
               </div>
 
@@ -1192,6 +1233,7 @@ export function HomePage() {
                     id="field-back-lexical"
                     label={isClozeCard ? "Extra" : "Verso"}
                     value={draft.back}
+                    typstEnabled={workspace.settings.enableTypst}
                     placeholder="Digite a resposta ou clique em \(\) / \[\] para inserir MathJax…"
                     onChange={(html) => updateDraft("back", html)}
                   />
@@ -1221,6 +1263,26 @@ export function HomePage() {
                         >
                           {"\\[\\]"}
                         </button>
+                        {workspace.settings.enableTypst ? (
+                          <>
+                            <button
+                              type="button"
+                              title="Inserir Typst inline ($$...$$)"
+                              onClick={() => wrapCodeDelimiter("back", "$$", "$$")}
+                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                            >
+                              {"$$"}
+                            </button>
+                            <button
+                              type="button"
+                              title="Inserir Typst em bloco ($$ ... $$)"
+                              onClick={() => wrapCodeDelimiter("back", "$$\n", "\n$$")}
+                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                            >
+                              {"$$ $$"}
+                            </button>
+                          </>
+                        ) : null}
                       </div>
                     </div>
                     <textarea
@@ -1235,7 +1297,11 @@ export function HomePage() {
                   </div>
                 )}
 
-                <FieldPreviewBox label={isClozeCard ? "Extra" : "Verso"} content={draft.back} />
+                <FieldPreviewBox
+                  label={isClozeCard ? "Extra" : "Verso"}
+                  content={draft.back}
+                  typstEnabled={workspace.settings.enableTypst}
+                />
               </div>
             </div>
           )}

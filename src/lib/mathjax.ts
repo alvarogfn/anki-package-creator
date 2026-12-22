@@ -21,8 +21,10 @@ const mathDocument = mathjax.document("", {
   OutputJax: svg,
 });
 
-const MATH_TOKEN_REGEX =
+const MATH_TOKEN_REGEX_ALL =
   /(\\\[[\s\S]+?\\\]|\$\$[\s\S]+?\$\$|\\\([\s\S]+?\\\)|\$(?!\s)([^$\n]+?)(?<!\s)\$)/g;
+
+const MATH_TOKEN_REGEX_LATEX_ONLY = /(\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))/g;
 
 const CLOZE_REGEX = /\{\{c(\d+)::([\s\S]+?)(?:::([\s\S]*?))?\}\}/g;
 
@@ -52,9 +54,10 @@ const ALLOWED_TAGS = new Set([
   "h4",
 ]);
 
-export function hasMathJax(content: string): boolean {
-  MATH_TOKEN_REGEX.lastIndex = 0;
-  return MATH_TOKEN_REGEX.test(content);
+export function hasMathJax(content: string, options?: { disableDollarMath?: boolean }): boolean {
+  const regex = options?.disableDollarMath ? MATH_TOKEN_REGEX_LATEX_ONLY : MATH_TOKEN_REGEX_ALL;
+  regex.lastIndex = 0;
+  return regex.test(content);
 }
 
 export function renderTexToSvg(expression: string, display: boolean): string {
@@ -151,13 +154,14 @@ function processCloze(input: string, mode: "question" | "answer" | "plain"): str
 
 export function renderCardHtml(
   rawContent: string,
-  options?: { clozeMode?: "question" | "answer" | "plain" },
+  options?: { clozeMode?: "question" | "answer" | "plain"; disableDollarMath?: boolean },
 ): string {
   const clozeMode = options?.clozeMode ?? "plain";
+  const regex = options?.disableDollarMath ? MATH_TOKEN_REGEX_LATEX_ONLY : MATH_TOKEN_REGEX_ALL;
   const placeholders = new Map<string, string>();
   let counter = 0;
 
-  const withPlaceholders = rawContent.replace(MATH_TOKEN_REGEX, (match) => {
+  const withPlaceholders = rawContent.replace(regex, (match) => {
     let expression = match;
     let display = false;
 

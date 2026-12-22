@@ -2,6 +2,7 @@ import { Collection, Deck, DeckConfig, Note, Notetype, Package } from "ankipack"
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm-browser.wasm?url";
 import { isBuiltinNoteType, type CustomNoteType, type StudyCard } from "./schemas";
+import { hasTypst, renderTypstTokensToSvg } from "./typst";
 
 let sqlPromise: Promise<SqlJsStatic> | null = null;
 
@@ -118,15 +119,25 @@ function normalizeForAnki(content: string): string {
   return convertClassesToInlineStyles(withBreaks);
 }
 
+async function normalizeForAnkiAsync(content: string, enableTypst: boolean): Promise<string> {
+  const inlineStyled = normalizeForAnki(content);
+  if (enableTypst && hasTypst(inlineStyled)) {
+    return renderTypstTokensToSvg(inlineStyled);
+  }
+  return inlineStyled;
+}
+
 export async function exportCardsToApkg(
   cards: StudyCard[],
   packageName: string,
   customNoteTypes: CustomNoteType[] = [],
+  options?: { enableTypst?: boolean },
 ): Promise<void> {
   if (cards.length === 0) {
     throw new Error("Adicione ao menos um card antes de exportar o pacote .apkg.");
   }
 
+  const enableTypst = options?.enableTypst ?? false;
   const SQL = await getSql();
   const pkg = new Package();
 
@@ -186,19 +197,28 @@ export async function exportCardsToApkg(
           : card.noteType === "basic_reversed"
             ? reversedType
             : basicType;
-      fields = [normalizeForAnki(card.front), normalizeForAnki(card.back)];
+      fields = await Promise.all([
+        normalizeForAnkiAsync(card.front, enableTypst),
+        normalizeForAnkiAsync(card.back, enableTypst),
+      ]);
     } else {
       const customDef = customNoteTypes.find((nt) => nt.id === card.noteType);
       if (customDef) {
         notetype = getCustomNotetypeInstance(customDef);
-        fields = customDef.fields.map((fieldName, idx) => {
-          const raw =
-            card.fieldValues?.[fieldName] ?? (idx === 0 ? card.front : idx === 1 ? card.back : "");
-          return normalizeForAnki(raw);
-        });
+        fields = await Promise.all(
+          customDef.fields.map((fieldName, idx) => {
+            const raw =
+              card.fieldValues?.[fieldName] ??
+              (idx === 0 ? card.front : idx === 1 ? card.back : "");
+            return normalizeForAnkiAsync(raw, enableTypst);
+          }),
+        );
       } else {
         notetype = basicType;
-        fields = [normalizeForAnki(card.front), normalizeForAnki(card.back)];
+        fields = await Promise.all([
+          normalizeForAnkiAsync(card.front, enableTypst),
+          normalizeForAnkiAsync(card.back, enableTypst),
+        ]);
       }
     }
 

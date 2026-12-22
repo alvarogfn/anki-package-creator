@@ -61,6 +61,7 @@ export const DeckSettingsSchema = z.object({
   packageName: z.string().min(1).max(80),
   defaultDeck: z.string().min(1).max(120),
   lastBackupAt: z.string().datetime().nullable(),
+  enableTypst: z.boolean().default(false),
 });
 export type DeckSettings = z.infer<typeof DeckSettingsSchema>;
 

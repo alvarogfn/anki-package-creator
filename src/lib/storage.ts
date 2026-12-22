@@ -81,6 +81,7 @@ export function createSeedWorkspace(): WorkspaceData {
       packageName: "anki-package-creator",
       defaultDeck: "Matemática::Álgebra",
       lastBackupAt: null,
+      enableTypst: false,
     },
   };
 }

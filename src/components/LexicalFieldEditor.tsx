@@ -24,6 +24,7 @@ interface LexicalFieldEditorProps {
   label: string;
   value: string;
   placeholder: string;
+  typstEnabled?: boolean;
   onChange: (html: string) => void;
 }
 
@@ -76,7 +77,7 @@ function SyncExternalValuePlugin({
   return null;
 }
 
-function LexicalToolbar() {
+function LexicalToolbar({ typstEnabled }: { typstEnabled: boolean }) {
   const [editor] = useLexicalComposerContext();
   const [activeColor, setActiveColor] = useState("#dc2626");
 
@@ -220,6 +221,28 @@ function LexicalToolbar() {
       >
         {"\\[\\]"}
       </button>
+
+      {typstEnabled ? (
+        <>
+          <button
+            type="button"
+            title="Inserir fórmula Typst inline ($$...$$) e posicionar o cursor dentro"
+            onClick={() => wrapWithDelimiters("$$", "$$")}
+            className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
+          >
+            {"$$"}
+          </button>
+          <button
+            type="button"
+            title="Inserir bloco Typst ($$ ... $$) e posicionar o cursor dentro"
+            onClick={() => wrapWithDelimiters("$$\n", "\n$$")}
+            className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
+          >
+            {"$$ $$"}
+          </button>
+        </>
+      ) : null}
+
       <button
         type="button"
         title="Inserir omissão Cloze e posicionar o cursor dentro"
@@ -237,6 +260,7 @@ export function LexicalFieldEditor({
   label,
   value,
   placeholder,
+  typstEnabled = false,
   onChange,
 }: LexicalFieldEditorProps) {
   const lastEmittedRef = useRef<string>("");
@@ -280,7 +304,7 @@ export function LexicalFieldEditor({
       </label>
       <div className="overflow-hidden rounded-xl border border-stone-200 bg-white transition-colors focus-within:border-stone-400">
         <LexicalComposer initialConfig={initialConfig}>
-          <LexicalToolbar />
+          <LexicalToolbar typstEnabled={typstEnabled} />
           <div className="relative min-h-28 px-3.5 py-3 text-sm leading-relaxed text-stone-900">
             <RichTextPlugin
               contentEditable={
