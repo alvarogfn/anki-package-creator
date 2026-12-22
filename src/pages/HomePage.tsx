@@ -569,24 +569,57 @@ export function HomePage() {
 
   async function handleAddNoteTypes(newTypes: CustomNoteType[]) {
     if (!workspace || newTypes.length === 0) return;
-    const nextTypes = [...workspace.noteTypes, ...newTypes];
+
+    const nextTypes = [...workspace.noteTypes];
+    let added = 0;
+    let updated = 0;
+
+    for (const incoming of newTypes) {
+      const existingIdx = incoming.ankiId
+        ? nextTypes.findIndex((nt) => nt.ankiId === incoming.ankiId)
+        : nextTypes.findIndex((nt) => nt.id === incoming.id);
+
+      if (existingIdx >= 0) {
+        const current = nextTypes[existingIdx];
+        if (current) {
+          // Preserve existing local id so cards already using this type stay linked
+          nextTypes[existingIdx] = {
+            ...incoming,
+            id: current.id,
+          };
+          updated += 1;
+        }
+      } else {
+        nextTypes.push(incoming);
+        added += 1;
+      }
+    }
+
+    const summary =
+      added > 0 && updated > 0
+        ? `${added} tipo(s) adicionado(s) e ${updated} atualizado(s).`
+        : updated > 0
+          ? `${updated} tipo(s) já existente(s) atualizado(s) sem duplicação.`
+          : `${added} tipo(s) de nota adicionado(s).`;
+
     await persist(
       {
         ...workspace,
         noteTypes: nextTypes,
       },
-      `${newTypes.length} tipo(s) de nota adicionado(s).`,
+      summary,
     );
   }
 
   async function handleDeleteNoteType(id: string) {
     if (!workspace) return;
     const nextTypes = workspace.noteTypes.filter((nt) => nt.id !== id);
+    const fallbackTypeId = nextTypes[0]?.id ?? "basic";
     const nextCards = workspace.cards.map((card) =>
-      card.noteType === id ? { ...card, noteType: "basic" } : card,
+      card.noteType === id ? { ...card, noteType: fallbackTypeId } : card,
     );
     if (draft.noteType === id) {
-      setDraft((prev) => ({ ...prev, noteType: "basic" }));
+      setDraft((prev) => ({ ...prev, noteType: fallbackTypeId }));
     }
     await persist(
       {

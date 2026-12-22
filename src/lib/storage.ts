@@ -34,6 +34,57 @@ export function createSeedWorkspace(): WorkspaceData {
   };
 }
 
+function deduplicateWorkspaceNoteTypes(data: WorkspaceData): {
+  data: WorkspaceData;
+  changed: boolean;
+} {
+  const seenByAnkiId = new Map<string, string>();
+  const seenById = new Set<string>();
+  const idRemap = new Map<string, string>();
+  const uniqueTypes: WorkspaceData["noteTypes"] = [];
+  let changed = false;
+
+  for (const nt of data.noteTypes) {
+    if (nt.ankiId) {
+      const existingId = seenByAnkiId.get(nt.ankiId);
+      if (existingId) {
+        idRemap.set(nt.id, existingId);
+        changed = true;
+        continue;
+      }
+      seenByAnkiId.set(nt.ankiId, nt.id);
+    }
+
+    if (seenById.has(nt.id)) {
+      changed = true;
+      continue;
+    }
+    seenById.add(nt.id);
+    uniqueTypes.push(nt);
+  }
+
+  if (!changed) {
+    return { data, changed: false };
+  }
+
+  const nextCards =
+    idRemap.size > 0
+      ? data.cards.map((card) => {
+          const mapped = idRemap.get(card.noteType);
+          return mapped ? { ...card, noteType: mapped } : card;
+        })
+      : data.cards;
+
+  return {
+    data: {
+      ...data,
+      noteTypes: uniqueTypes,
+      cards: nextCards,
+    },
+    changed: true,
+  };
+}
+
 export async function loadWorkspace(): Promise<WorkspaceData> {
   try {
     const raw = await store.getItem<unknown>(STORAGE_KEY);
@@ -45,7 +96,11 @@ export async function loadWorkspace(): Promise<WorkspaceData> {
 
     const parsed = WorkspaceDataSchema.safeParse(raw);
     if (parsed.success) {
-      return parsed.data;
+      const deduped = deduplicateWorkspaceNoteTypes(parsed.data);
+      if (deduped.changed) {
+        await store.setItem(STORAGE_KEY, deduped.data);
+      }
+      return deduped.data;
     }
 
     const seed = createSeedWorkspace();
