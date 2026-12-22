@@ -9,12 +9,12 @@ import {
 } from "lib/schemas";
 
 interface HistoryModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  history: CardRevision[];
   customNoteTypes: CustomNoteType[];
-  selectedCardId: string | null;
+  history: CardRevision[];
+  onOpenChange: (open: boolean) => void;
   onRestore: (revision: CardRevision) => void;
+  open: boolean;
+  selectedCardId: string | null;
 }
 
 function stripPreviewText(html: string): string {
@@ -38,14 +38,14 @@ function formatDateTime(iso: string): string {
 }
 
 export function HistoryModal({
-  open,
-  onOpenChange,
-  history,
   customNoteTypes,
-  selectedCardId,
+  history,
+  onOpenChange,
   onRestore,
+  open,
+  selectedCardId,
 }: HistoryModalProps) {
-  const [scope, setScope] = useState<"selected" | "all">(selectedCardId ? "selected" : "all");
+  const [scope, setScope] = useState<"all" | "selected">(selectedCardId ? "selected" : "all");
 
   const entries = useMemo(() => {
     const filtered =
@@ -57,33 +57,33 @@ export function HistoryModal({
 
   return (
     <Modal
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Histórico de cards"
       description="Versões salvas localmente no IndexedDB. Restaure qualquer estado anterior com um clique."
+      onOpenChange={onOpenChange}
+      open={open}
       size="lg"
+      title="Histórico de cards"
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5">
             <button
-              type="button"
-              disabled={!selectedCardId}
-              onClick={() => setScope("selected")}
               className={[
                 "cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 scope === "selected" ? "bg-white text-stone-900 shadow-xs" : "text-stone-600",
               ].join(" ")}
+              disabled={!selectedCardId}
+              onClick={() => setScope("selected")}
+              type="button"
             >
               Card atual
             </button>
             <button
-              type="button"
-              onClick={() => setScope("all")}
               className={[
                 "cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors",
                 scope === "all" ? "bg-white text-stone-900 shadow-xs" : "text-stone-600",
               ].join(" ")}
+              onClick={() => setScope("all")}
+              type="button"
             >
               Todos ({history.length})
             </button>
@@ -99,8 +99,8 @@ export function HistoryModal({
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {entries.map((entry) => (
               <li
-                key={entry.id}
                 className="flex flex-col gap-2.5 rounded-xl border border-stone-200 bg-stone-50/70 p-4"
+                key={entry.id}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -139,12 +139,12 @@ export function HistoryModal({
                     id: {entry.cardId.slice(0, 12)}
                   </span>
                   <button
-                    type="button"
+                    className="btn-secondary px-3 py-1.5 text-xs"
                     onClick={() => {
                       onRestore(entry);
                       onOpenChange(false);
                     }}
-                    className="btn-secondary px-3 py-1.5 text-xs"
+                    type="button"
                   >
                     Restaurar versão
                   </button>

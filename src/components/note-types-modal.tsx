@@ -5,31 +5,31 @@ import { importNoteTypesFromFile } from "lib/notetype-import";
 import { type CustomNoteType } from "lib/schemas";
 
 interface NoteTypesModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   noteTypes: CustomNoteType[];
   onAddNoteTypes: (newTypes: CustomNoteType[]) => void;
   onDeleteNoteType: (id: string) => void;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
 }
 
-type ModalTab = "manage" | "import";
+type ModalTab = "import" | "manage";
 
 const SOURCE_LABELS: Record<CustomNoteType["source"], string> = {
-  custom: "Manual",
   apkg: ".apkg",
   colpkg: ".colpkg",
+  custom: "Manual",
   txt: ".txt",
 };
 
 export function NoteTypesModal({
-  open,
-  onOpenChange,
   noteTypes,
   onAddNoteTypes,
   onDeleteNoteType,
+  onOpenChange,
+  open,
 }: NoteTypesModalProps) {
   const [tab, setTab] = useState<ModalTab>(noteTypes.length === 0 ? "import" : "manage");
-  const [feedback, setFeedback] = useState<{ type: "ok" | "error"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; type: "ok" | "error" } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [pendingImports, setPendingImports] = useState<CustomNoteType[]>([]);
   const [selectedImportIds, setSelectedImportIds] = useState<Set<string>>(new Set());
@@ -46,15 +46,15 @@ export function NoteTypesModal({
       setPendingImports(extracted);
       setSelectedImportIds(new Set(extracted.map((nt) => nt.id)));
       setFeedback({
-        type: "ok",
         message: `${extracted.length} tipo(s) encontrado(s) em "${file.name}". Selecione os que deseja adicionar.`,
+        type: "ok",
       });
     } catch (err) {
       setPendingImports([]);
       setSelectedImportIds(new Set());
       setFeedback({
-        type: "error",
         message: err instanceof Error ? err.message : "Erro ao importar arquivo.",
+        type: "error",
       });
     } finally {
       setIsImporting(false);
@@ -74,7 +74,7 @@ export function NoteTypesModal({
   function handleConfirmImport() {
     const chosen = pendingImports.filter((nt) => selectedImportIds.has(nt.id));
     if (chosen.length === 0) {
-      setFeedback({ type: "error", message: "Selecione ao menos um tipo de nota para importar." });
+      setFeedback({ message: "Selecione ao menos um tipo de nota para importar.", type: "error" });
       return;
     }
 
@@ -83,14 +83,14 @@ export function NoteTypesModal({
     setSelectedImportIds(new Set());
     setTab("manage");
     setFeedback({
-      type: "ok",
       message: `${chosen.length} tipo(s) de nota importado(s) para o workspace.`,
+      type: "ok",
     });
   }
 
   return (
     <Modal
-      open={open}
+      description="Importe e gerencie seus tipos de cards a partir de arquivos .colpkg ou .apkg do Anki."
       onOpenChange={(next) => {
         setFeedback(null);
         if (next && noteTypes.length === 0) {
@@ -98,15 +98,15 @@ export function NoteTypesModal({
         }
         onOpenChange(next);
       }}
-      title="Tipos de nota (Card Types)"
-      description="Importe e gerencie seus tipos de cards a partir de arquivos .colpkg ou .apkg do Anki."
+      open={open}
       size="lg"
+      title="Tipos de nota (Card Types)"
     >
       <div className="flex flex-col gap-4">
         <div
-          role="tablist"
           aria-label="Ações de tipos de nota"
           className="inline-flex w-fit rounded-lg border border-stone-200 bg-stone-100 p-0.5"
+          role="tablist"
         >
           {(
             [
@@ -115,21 +115,21 @@ export function NoteTypesModal({
             ] as const
           ).map(([value, label]) => (
             <button
-              key={value}
-              id={`notetype-tab-${value}`}
-              type="button"
-              role="tab"
               aria-selected={tab === value}
-              onClick={() => {
-                setFeedback(null);
-                setTab(value);
-              }}
               className={[
                 "cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                 tab === value
                   ? "bg-white text-stone-900 shadow-xs"
                   : "text-stone-600 hover:text-stone-900",
               ].join(" ")}
+              id={`notetype-tab-${value}`}
+              key={value}
+              onClick={() => {
+                setFeedback(null);
+                setTab(value);
+              }}
+              role="tab"
+              type="button"
             >
               {label}
             </button>
@@ -138,13 +138,13 @@ export function NoteTypesModal({
 
         {feedback ? (
           <div
-            role="status"
             className={[
               "rounded-lg border px-3.5 py-2.5 text-sm",
               feedback.type === "ok"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                 : "border-red-200 bg-red-50 text-red-900",
             ].join(" ")}
+            role="status"
           >
             {feedback.message}
           </div>
@@ -159,9 +159,9 @@ export function NoteTypesModal({
                   <code>.apkg</code> para começar.
                 </p>
                 <button
-                  type="button"
-                  onClick={() => setTab("import")}
                   className="btn-primary px-4 py-2 text-xs"
+                  onClick={() => setTab("import")}
+                  type="button"
                 >
                   Importar .colpkg / .apkg
                 </button>
@@ -170,8 +170,8 @@ export function NoteTypesModal({
               <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
                 {noteTypes.map((nt) => (
                   <li
-                    key={nt.id}
                     className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/70 p-4"
+                    key={nt.id}
                   >
                     <div className="flex flex-col gap-1.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -199,9 +199,9 @@ export function NoteTypesModal({
                     </div>
 
                     <button
-                      type="button"
-                      onClick={() => onDeleteNoteType(nt.id)}
                       className="btn-danger px-2.5 py-1 text-xs"
+                      onClick={() => onDeleteNoteType(nt.id)}
+                      type="button"
                     >
                       Remover
                     </button>
@@ -223,20 +223,20 @@ export function NoteTypesModal({
                 templates.
               </p>
               <input
-                ref={fileInputRef}
-                id="notetype-import-file"
-                type="file"
                 accept=".colpkg,.apkg"
-                onChange={handleFileSelect}
                 className="hidden"
+                id="notetype-import-file"
+                onChange={handleFileSelect}
+                ref={fileInputRef}
+                type="file"
               />
               <div className="pt-2">
                 <button
-                  id="btn-pick-notetype-file"
-                  type="button"
-                  disabled={isImporting}
-                  onClick={() => fileInputRef.current?.click()}
                   className="btn-primary"
+                  disabled={isImporting}
+                  id="btn-pick-notetype-file"
+                  onClick={() => fileInputRef.current?.click()}
+                  type="button"
                 >
                   {isImporting ? "Lendo arquivo…" : "Escolher arquivo .colpkg ou .apkg"}
                 </button>
@@ -250,10 +250,10 @@ export function NoteTypesModal({
                     <li key={nt.id}>
                       <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-white p-3.5 transition-colors hover:border-stone-300">
                         <input
-                          type="checkbox"
                           checked={selectedImportIds.has(nt.id)}
-                          onChange={() => toggleImportSelection(nt.id)}
                           className="mt-1 h-4 w-4 accent-stone-900"
+                          onChange={() => toggleImportSelection(nt.id)}
+                          type="checkbox"
                         />
                         <div className="flex flex-col gap-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -282,20 +282,20 @@ export function NoteTypesModal({
 
                 <div className="flex justify-end gap-2">
                   <button
-                    type="button"
+                    className="btn-secondary"
                     onClick={() => {
                       setPendingImports([]);
                       setSelectedImportIds(new Set());
                     }}
-                    className="btn-secondary"
+                    type="button"
                   >
                     Limpar seleção
                   </button>
                   <button
-                    id="btn-confirm-import-notetypes"
-                    type="button"
-                    onClick={handleConfirmImport}
                     className="btn-primary"
+                    id="btn-confirm-import-notetypes"
+                    onClick={handleConfirmImport}
+                    type="button"
                   >
                     Importar selecionados ({selectedImportIds.size})
                   </button>

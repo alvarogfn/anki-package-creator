@@ -10,24 +10,24 @@ import {
 import { renderAnkiTemplate } from "lib/template-renderer";
 
 interface CardPreviewProps {
-  deck: string;
-  noteType: CardNoteType;
-  customNoteTypes: CustomNoteType[];
-  front: string;
   back: string;
+  customNoteTypes: CustomNoteType[];
+  deck: string;
   fieldValues?: Record<string, string>;
+  front: string;
+  noteType: CardNoteType;
   tags: string[];
 }
 
-type PreviewSide = "front" | "both";
+type PreviewSide = "both" | "front";
 
 export function CardPreview({
-  deck,
-  noteType,
-  customNoteTypes,
-  front,
   back,
+  customNoteTypes,
+  deck,
   fieldValues,
+  front,
+  noteType,
   tags,
 }: CardPreviewProps) {
   const [side, setSide] = useState<PreviewSide>("both");
@@ -40,7 +40,7 @@ export function CardPreview({
 
   const isCloze = noteType === "cloze" || customDef?.kind === "cloze";
 
-  const { rawFront, rawBack, usesMath } = useMemo(() => {
+  const { rawBack, rawFront, usesMath } = useMemo(() => {
     if (customDef) {
       const mergedFields: Record<string, string> = {};
       customDef.fields.forEach((fieldName, idx) => {
@@ -55,12 +55,12 @@ export function CardPreview({
         ? renderAnkiTemplate(tpl.answerFormat, mergedFields, qRaw)
         : Object.values(mergedFields).slice(1).join("<hr />");
       const anyMath = Object.values(mergedFields).some((v) => hasMathJax(v));
-      return { rawFront: qRaw, rawBack: aRaw, usesMath: anyMath };
+      return { rawBack: aRaw, rawFront: qRaw, usesMath: anyMath };
     }
 
     return {
-      rawFront: front,
       rawBack: back,
+      rawFront: front,
       usesMath: hasMathJax(front) || hasMathJax(back),
     };
   }, [back, customDef, fieldValues, front]);
@@ -103,9 +103,9 @@ export function CardPreview({
         </div>
 
         <div
-          role="tablist"
           aria-label="Lado do card no preview"
           className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5"
+          role="tablist"
         >
           {(
             [
@@ -114,18 +114,18 @@ export function CardPreview({
             ] as const
           ).map(([value, label]) => (
             <button
-              key={value}
-              id={`preview-tab-${value}`}
-              type="button"
-              role="tab"
               aria-selected={side === value}
-              onClick={() => setSide(value)}
               className={[
                 "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                 side === value
                   ? "bg-white text-stone-900 shadow-xs"
                   : "text-stone-600 hover:text-stone-900",
               ].join(" ")}
+              id={`preview-tab-${value}`}
+              key={value}
+              onClick={() => setSide(value)}
+              role="tab"
+              type="button"
             >
               {label}
             </button>
@@ -170,8 +170,8 @@ export function CardPreview({
           <footer className="mt-auto flex flex-wrap gap-1.5 border-t border-stone-100 pt-3">
             {tags.map((tag) => (
               <span
-                key={tag}
                 className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-[11px] text-stone-600"
+                key={tag}
               >
                 #{tag}
               </span>

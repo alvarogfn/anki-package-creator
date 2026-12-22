@@ -14,10 +14,10 @@ import { createId } from "lib/storage";
 
 interface MediaLibraryPaneProps {
   media: MediaAsset[];
-  onUploadMedia: (assets: MediaAsset[]) => void;
-  onRenameMedia: (asset: MediaAsset, newBaseName: string, newFilename: string) => void;
   onDeleteMedia: (asset: MediaAsset) => void;
   onInsertMediaRef?: (filename: string) => void;
+  onRenameMedia: (asset: MediaAsset, newBaseName: string, newFilename: string) => void;
+  onUploadMedia: (assets: MediaAsset[]) => void;
 }
 
 function getKindBadge(asset: MediaAsset): string {
@@ -28,14 +28,14 @@ function getKindBadge(asset: MediaAsset): string {
 
 export function MediaLibraryPane({
   media,
-  onUploadMedia,
-  onRenameMedia,
   onDeleteMedia,
   onInsertMediaRef,
+  onRenameMedia,
+  onUploadMedia,
 }: MediaLibraryPaneProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<null | string>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [previewAsset, setPreviewAsset] = useState<MediaAsset | null>(null);
 
@@ -57,14 +57,14 @@ export function MediaLibraryPane({
 
         await saveMediaBytes(id, bytes);
         created.push({
-          id,
           baseName,
-          hash,
+          createdAt: new Date().toISOString(),
           ext: safeExt,
           filename,
+          hash,
+          id,
           mimeType: file.type || "application/octet-stream",
           size: bytes.byteLength,
-          createdAt: new Date().toISOString(),
         });
       }
       onUploadMedia(created);
@@ -100,20 +100,20 @@ export function MediaLibraryPane({
         </h2>
 
         <input
-          ref={fileInputRef}
-          id="media-upload-input"
-          type="file"
-          multiple
           accept="image/*,video/*,.gif"
-          onChange={handleFileChange}
           className="hidden"
+          id="media-upload-input"
+          multiple
+          onChange={handleFileChange}
+          ref={fileInputRef}
+          type="file"
         />
         <button
-          id="btn-upload-media"
-          type="button"
-          disabled={isUploading}
-          onClick={() => fileInputRef.current?.click()}
           className="cursor-pointer rounded-md bg-stone-100 px-2 py-1 text-[11px] font-medium text-stone-800 transition-colors hover:bg-stone-200 disabled:opacity-50"
+          disabled={isUploading}
+          id="btn-upload-media"
+          onClick={() => fileInputRef.current?.click()}
+          type="button"
         >
           {isUploading ? "Enviando…" : "+ Upload"}
         </button>
@@ -130,32 +130,32 @@ export function MediaLibraryPane({
             const isEditing = editingId === asset.id;
             return (
               <li
-                key={asset.id}
                 className="flex flex-col gap-1 rounded-lg border border-stone-200 bg-stone-50/70 p-2"
+                key={asset.id}
               >
                 {isEditing ? (
                   <form
+                    className="flex items-center gap-1"
                     onSubmit={(e) => {
                       e.preventDefault();
                       commitRename(asset);
                     }}
-                    className="flex items-center gap-1"
                   >
                     <input
+                      aria-label="Novo nome do arquivo"
+                      autoFocus
+                      className="min-w-0 flex-1 rounded border border-stone-300 bg-white px-1.5 py-0.5 font-mono text-[11px] outline-none focus:border-stone-500"
+                      onChange={(e) => setRenameDraft(e.target.value)}
                       type="text"
                       value={renameDraft}
-                      onChange={(e) => setRenameDraft(e.target.value)}
-                      autoFocus
-                      aria-label="Novo nome do arquivo"
-                      className="min-w-0 flex-1 rounded border border-stone-300 bg-white px-1.5 py-0.5 font-mono text-[11px] outline-none focus:border-stone-500"
                     />
                     <span className="shrink-0 font-mono text-[10px] text-stone-400">
                       -{asset.hash}
                       {asset.ext}
                     </span>
                     <button
-                      type="submit"
                       className="cursor-pointer rounded bg-stone-900 px-1.5 py-0.5 text-[10px] font-medium text-white"
+                      type="submit"
                     >
                       OK
                     </button>
@@ -163,10 +163,10 @@ export function MediaLibraryPane({
                 ) : (
                   <>
                     <button
-                      type="button"
-                      title={`Visualizar ${asset.filename}`}
-                      onClick={() => setPreviewAsset(asset)}
                       className="flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-left transition-colors hover:text-stone-950"
+                      onClick={() => setPreviewAsset(asset)}
+                      title={`Visualizar ${asset.filename}`}
+                      type="button"
                     >
                       <span className="shrink-0 rounded bg-stone-200/80 px-1 py-0.5 font-mono text-[9px] font-semibold text-stone-700">
                         {getKindBadge(asset)}
@@ -181,28 +181,28 @@ export function MediaLibraryPane({
                       <div className="flex items-center gap-1">
                         {onInsertMediaRef ? (
                           <button
-                            type="button"
-                            title="Inserir referência no cursor do editor"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => onInsertMediaRef(asset.filename)}
                             className="cursor-pointer rounded px-1 py-0.5 text-teal-800 hover:bg-teal-50"
+                            onClick={() => onInsertMediaRef(asset.filename)}
+                            onMouseDown={(e) => e.preventDefault()}
+                            title="Inserir referência no cursor do editor"
+                            type="button"
                           >
                             Inserir
                           </button>
                         ) : null}
                         <button
-                          type="button"
-                          title="Renomear (mantém o hash fixo)"
-                          onClick={() => startRename(asset)}
                           className="cursor-pointer rounded px-1 py-0.5 hover:bg-stone-200/70 hover:text-stone-900"
+                          onClick={() => startRename(asset)}
+                          title="Renomear (mantém o hash fixo)"
+                          type="button"
                         >
                           Renomear
                         </button>
                         <button
-                          type="button"
-                          title="Remover arquivo"
-                          onClick={() => onDeleteMedia(asset)}
                           className="cursor-pointer rounded px-1 py-0.5 text-red-700 hover:bg-red-50"
+                          onClick={() => onDeleteMedia(asset)}
+                          title="Remover arquivo"
+                          type="button"
                         >
                           Excluir
                         </button>

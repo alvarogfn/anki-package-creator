@@ -9,24 +9,24 @@ import { type MediaAsset } from "lib/schemas";
 import { hasTypst, renderTypstTokensToSvg } from "lib/typst";
 
 interface FieldPreviewBoxProps {
-  label: string;
   content: string;
   isCloze?: boolean;
+  label: string;
+  media?: MediaAsset[];
   typstEnabled?: boolean;
   typstHeader?: string;
-  media?: MediaAsset[];
 }
 
 export function FieldPreviewBox({
-  label,
   content,
   isCloze = false,
+  label,
+  media = [],
   typstEnabled = false,
   typstHeader,
-  media = [],
 }: FieldPreviewBoxProps) {
-  const [clozeView, setClozeView] = useState<"question" | "answer">("question");
-  const [asyncResult, setAsyncResult] = useState<{ key: string; html: string } | null>(null);
+  const [clozeView, setClozeView] = useState<"answer" | "question">("question");
+  const [asyncResult, setAsyncResult] = useState<{ html: string; key: string } | null>(null);
 
   const usesMath = hasMathJax(content, { disableDollarMath: typstEnabled });
   const usesTypst = typstEnabled && hasTypst(content);
@@ -62,16 +62,16 @@ export function FieldPreviewBox({
       }
       if (usesTypst) {
         current = await renderTypstTokensToSvg(current, {
-          typstHeader,
           clozeMode: isCloze ? clozeView : "plain",
+          typstHeader,
         });
       }
       if (!cancelled) {
-        setAsyncResult({ key: renderKey, html: current });
+        setAsyncResult({ html: current, key: renderKey });
       }
     })().catch(() => {
       if (!cancelled) {
-        setAsyncResult({ key: renderKey, html: baseHtml });
+        setAsyncResult({ html: baseHtml, key: renderKey });
       }
     });
 
@@ -120,26 +120,26 @@ export function FieldPreviewBox({
         {isCloze ? (
           <div className="inline-flex rounded-md border border-stone-200 bg-white p-0.5">
             <button
-              type="button"
-              onClick={() => setClozeView("question")}
               className={[
                 "cursor-pointer rounded px-2 py-0.5 text-[10px] font-medium transition-colors",
                 clozeView === "question"
                   ? "bg-stone-900 text-stone-50"
                   : "text-stone-600 hover:text-stone-900",
               ].join(" ")}
+              onClick={() => setClozeView("question")}
+              type="button"
             >
               Omissão
             </button>
             <button
-              type="button"
-              onClick={() => setClozeView("answer")}
               className={[
                 "cursor-pointer rounded px-2 py-0.5 text-[10px] font-medium transition-colors",
                 clozeView === "answer"
                   ? "bg-stone-900 text-stone-50"
                   : "text-stone-600 hover:text-stone-900",
               ].join(" ")}
+              onClick={() => setClozeView("answer")}
+              type="button"
             >
               Resposta
             </button>

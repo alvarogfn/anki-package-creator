@@ -11,7 +11,7 @@ interface MediaPreviewModalProps {
 }
 
 export function MediaPreviewModal({ asset, onClose, onInsertMediaRef }: MediaPreviewModalProps) {
-  const [loaded, setLoaded] = useState<{ id: string; url: string | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ id: string; url: null | string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -43,20 +43,20 @@ export function MediaPreviewModal({ asset, onClose, onInsertMediaRef }: MediaPre
 
   return (
     <Modal
-      open={asset !== null}
+      description={
+        asset
+          ? `${isVideoAsset(asset) ? "Vídeo" : asset.ext === ".gif" ? "GIF animado" : "Imagem"} • ${formatFileSize(asset.size)} • ${asset.mimeType}`
+          : undefined
+      }
       onOpenChange={(open) => {
         if (!open) {
           setCopied(false);
           onClose();
         }
       }}
-      title={asset ? asset.filename : "Visualizar mídia"}
-      description={
-        asset
-          ? `${isVideoAsset(asset) ? "Vídeo" : asset.ext === ".gif" ? "GIF animado" : "Imagem"} • ${formatFileSize(asset.size)} • ${asset.mimeType}`
-          : undefined
-      }
+      open={asset !== null}
       size="lg"
+      title={asset ? asset.filename : "Visualizar mídia"}
     >
       {asset ? (
         <div className="flex flex-col gap-4">
@@ -69,15 +69,15 @@ export function MediaPreviewModal({ asset, onClose, onInsertMediaRef }: MediaPre
               </span>
             ) : isVideoAsset(asset) ? (
               <video
-                src={mediaUrl}
-                controls
                 className="max-h-[60vh] max-w-full rounded-lg bg-black"
+                controls
+                src={mediaUrl}
               />
             ) : (
               <img
-                src={mediaUrl}
                 alt={asset.filename}
                 className="max-h-[60vh] max-w-full rounded-lg object-contain"
+                src={mediaUrl}
               />
             )}
           </div>
@@ -88,20 +88,20 @@ export function MediaPreviewModal({ asset, onClose, onInsertMediaRef }: MediaPre
             </code>
             <div className="flex shrink-0 items-center gap-1.5">
               <button
-                type="button"
-                onClick={() => void handleCopyToken()}
                 className="btn-secondary px-2.5 py-1 text-xs"
+                onClick={() => void handleCopyToken()}
+                type="button"
               >
                 {copied ? "Copiado!" : "Copiar"}
               </button>
               {onInsertMediaRef ? (
                 <button
-                  type="button"
+                  className="btn-primary px-2.5 py-1 text-xs"
                   onClick={() => {
                     onInsertMediaRef(asset.filename);
                     onClose();
                   }}
-                  className="btn-primary px-2.5 py-1 text-xs"
+                  type="button"
                 >
                   Inserir no cursor
                 </button>

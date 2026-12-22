@@ -38,11 +38,11 @@ import {
 } from "lib/storage";
 
 interface DraftState {
-  deck: string;
-  noteType: CardNoteType;
-  front: string;
   back: string;
+  deck: string;
   fieldValues: Record<string, string>;
+  front: string;
+  noteType: CardNoteType;
   tagsInput: string;
 }
 
@@ -52,11 +52,11 @@ const LONG_PRESS_MS = 450;
 
 function cardToDraft(card: StudyCard): DraftState {
   return {
-    deck: card.deck,
-    noteType: card.noteType,
-    front: card.front,
     back: card.back,
+    deck: card.deck,
     fieldValues: card.fieldValues ? { ...card.fieldValues } : {},
+    front: card.front,
+    noteType: card.noteType,
     tagsInput: card.tags.join(", "),
   };
 }
@@ -88,51 +88,51 @@ function truncateSnippet(content: string, maxLength = 240): string {
 
 export function HomePage() {
   usePageSeo({
-    title: "Editor Web Anki Gratuito e Sem Anúncios — Criar Cards com Typst e MathJax",
+    canonicalPath: "/",
     description:
       "Como criar cards Anki no navegador de graça e sem anúncios: editor web com preview em tempo real, MathJax, Typst em SVG (Lilaq, CeTZ), imagens, vídeos e exportação .apkg.",
-    canonicalPath: "/",
+    title: "Editor Web Anki Gratuito e Sem Anúncios — Criar Cards com Typst e MathJax",
   });
 
-  const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
-  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [workspace, setWorkspace] = useState<null | WorkspaceData>(null);
+  const [selectedCardId, setSelectedCardId] = useState<null | string>(null);
   const [draft, setDraft] = useState<DraftState>({
-    deck: "Matemática::Álgebra",
-    noteType: "basic",
-    front: "",
     back: "",
+    deck: "Matemática::Álgebra",
     fieldValues: {},
+    front: "",
+    noteType: "basic",
     tagsInput: "",
   });
   const [editorMode, setEditorMode] = useState<EditorMode>("lexical");
   const [searchQuery, setSearchQuery] = useState("");
   const [isDirty, setIsDirty] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [toast, setToast] = useState<{ type: "ok" | "error"; message: string } | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: "ok" | "error" } | null>(null);
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [noteTypesOpen, setNoteTypesOpen] = useState(false);
   const [typstConfigOpen, setTypstConfigOpen] = useState(false);
   const [previewCssOpen, setPreviewCssOpen] = useState(false);
-  const [deleteTargetCard, setDeleteTargetCard] = useState<StudyCard | null>(null);
+  const [deleteTargetCard, setDeleteTargetCard] = useState<null | StudyCard>(null);
 
   // Floating context menu state (long-press / right-click on card list item)
   const [ctxMenu, setCtxMenu] = useState<{
-    open: boolean;
     card: StudyCard | null;
+    open: boolean;
     position: { x: number; y: number } | null;
-  }>({ open: false, card: null, position: null });
+  }>({ card: null, open: false, position: null });
 
-  const longPressTimerRef = useRef<number | null>(null);
+  const longPressTimerRef = useRef<null | number>(null);
   const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
   const suppressClickRef = useRef(false);
 
   const frontTextareaRef = useRef<HTMLTextAreaElement>(null);
   const backTextareaRef = useRef<HTMLTextAreaElement>(null);
   const activeEditorRef = useRef<{
-    label: string;
     insert: (text: string) => void;
+    label: string;
   } | null>(null);
 
   useEffect(() => {
@@ -200,12 +200,12 @@ export function HomePage() {
     try {
       await saveWorkspace(next);
       if (feedback) {
-        setToast({ type: "ok", message: feedback });
+        setToast({ message: feedback, type: "ok" });
       }
     } catch (err) {
       setToast({
-        type: "error",
         message: err instanceof Error ? err.message : "Erro ao salvar localmente.",
+        type: "error",
       });
     }
   }
@@ -228,12 +228,12 @@ export function HomePage() {
   function updateCustomField(fieldName: string, value: string, index: number) {
     setDraft((prev) => ({
       ...prev,
-      front: index === 0 ? value : prev.front,
       back: index === 1 ? value : prev.back,
       fieldValues: {
         ...prev.fieldValues,
         [fieldName]: value,
       },
+      front: index === 0 ? value : prev.front,
     }));
     setIsDirty(true);
   }
@@ -249,8 +249,8 @@ export function HomePage() {
       });
       setDraft((prev) => ({
         ...prev,
-        noteType: nextType,
         fieldValues: nextFields,
+        noteType: nextType,
       }));
     } else {
       setDraft((prev) => ({ ...prev, noteType: nextType }));
@@ -263,22 +263,21 @@ export function HomePage() {
     const now = new Date().toISOString();
     const defaultNoteType = customNoteTypes[0]?.id ?? "basic";
     const newCard: StudyCard = {
-      id: createId(),
-      deck: workspace.settings.defaultDeck || "Geral",
-      noteType: defaultNoteType,
-      front: "",
       back: "",
-      fieldValues: {},
-      tags: [],
       createdAt: now,
+      deck: workspace.settings.defaultDeck || "Geral",
+      fieldValues: {},
+      front: "",
+      id: createId(),
+      noteType: defaultNoteType,
+      tags: [],
       updatedAt: now,
     };
 
     const revision: CardRevision = {
-      id: createId(),
-      cardId: newCard.id,
       action: "created",
-      timestamp: now,
+      cardId: newCard.id,
+      id: createId(),
       snapshot: {
         deck: newCard.deck,
         noteType: newCard.noteType,
@@ -287,6 +286,7 @@ export function HomePage() {
         fieldValues: {},
         tags: [],
       },
+      timestamp: now,
     };
 
     const next: WorkspaceData = {
@@ -310,21 +310,20 @@ export function HomePage() {
 
     if (!selectedCard) {
       const created: StudyCard = {
-        id: createId(),
-        deck: normalizedDeck,
-        noteType: draft.noteType,
-        front: draft.front,
         back: draft.back,
-        fieldValues,
-        tags,
         createdAt: now,
+        deck: normalizedDeck,
+        fieldValues,
+        front: draft.front,
+        id: createId(),
+        noteType: draft.noteType,
+        tags,
         updatedAt: now,
       };
       const revision: CardRevision = {
-        id: createId(),
-        cardId: created.id,
         action: "created",
-        timestamp: now,
+        cardId: created.id,
+        id: createId(),
         snapshot: {
           deck: created.deck,
           noteType: created.noteType,
@@ -333,6 +332,7 @@ export function HomePage() {
           fieldValues,
           tags,
         },
+        timestamp: now,
       };
       setSelectedCardId(created.id);
       setIsDirty(false);
@@ -350,20 +350,19 @@ export function HomePage() {
 
     const updated: StudyCard = {
       ...selectedCard,
-      deck: normalizedDeck,
-      noteType: draft.noteType,
-      front: draft.front,
       back: draft.back,
+      deck: normalizedDeck,
       fieldValues,
+      front: draft.front,
+      noteType: draft.noteType,
       tags,
       updatedAt: now,
     };
 
     const revision: CardRevision = {
-      id: createId(),
-      cardId: updated.id,
       action: "updated",
-      timestamp: now,
+      cardId: updated.id,
+      id: createId(),
       snapshot: {
         deck: updated.deck,
         noteType: updated.noteType,
@@ -372,6 +371,7 @@ export function HomePage() {
         fieldValues,
         tags,
       },
+      timestamp: now,
     };
 
     setIsDirty(false);
@@ -399,11 +399,11 @@ export function HomePage() {
 
       const updated: StudyCard = {
         ...selectedCard,
-        deck: normalizedDeck,
-        noteType: draft.noteType,
-        front: draft.front,
         back: draft.back,
+        deck: normalizedDeck,
         fieldValues,
+        front: draft.front,
+        noteType: draft.noteType,
         tags,
         updatedAt: now,
       };
@@ -420,8 +420,8 @@ export function HomePage() {
         await saveWorkspace(nextWorkspace);
       } catch (err) {
         setToast({
-          type: "error",
           message: err instanceof Error ? err.message : "Erro ao salvar automaticamente.",
+          type: "error",
         });
       }
     }, 700);
@@ -438,21 +438,20 @@ export function HomePage() {
     const isCurrentDraft = !source || source.id === selectedCardId;
     const copy: StudyCard = {
       ...target,
-      id: createId(),
-      deck: isCurrentDraft ? draft.deck.trim() || target.deck : target.deck,
-      noteType: isCurrentDraft ? draft.noteType : target.noteType,
-      front: isCurrentDraft ? draft.front : target.front,
       back: isCurrentDraft ? draft.back : target.back,
-      fieldValues: isCurrentDraft ? { ...draft.fieldValues } : target.fieldValues,
-      tags: isCurrentDraft ? parseTags(draft.tagsInput) : [...target.tags],
       createdAt: now,
+      deck: isCurrentDraft ? draft.deck.trim() || target.deck : target.deck,
+      fieldValues: isCurrentDraft ? { ...draft.fieldValues } : target.fieldValues,
+      front: isCurrentDraft ? draft.front : target.front,
+      id: createId(),
+      noteType: isCurrentDraft ? draft.noteType : target.noteType,
+      tags: isCurrentDraft ? parseTags(draft.tagsInput) : [...target.tags],
       updatedAt: now,
     };
     const revision: CardRevision = {
-      id: createId(),
-      cardId: copy.id,
       action: "created",
-      timestamp: now,
+      cardId: copy.id,
+      id: createId(),
       snapshot: {
         deck: copy.deck,
         noteType: copy.noteType,
@@ -461,6 +460,7 @@ export function HomePage() {
         fieldValues: copy.fieldValues,
         tags: [...copy.tags],
       },
+      timestamp: now,
     };
 
     setSelectedCardId(copy.id);
@@ -487,11 +487,11 @@ export function HomePage() {
         nextSelected
           ? cardToDraft(nextSelected)
           : {
-              deck: workspace.settings.defaultDeck,
-              noteType: "basic",
-              front: "",
               back: "",
+              deck: workspace.settings.defaultDeck,
               fieldValues: {},
+              front: "",
+              noteType: "basic",
               tagsInput: "",
             },
       );
@@ -516,31 +516,30 @@ export function HomePage() {
     const restoredCard: StudyCard = existing
       ? {
           ...existing,
-          deck: revision.snapshot.deck,
-          noteType: revision.snapshot.noteType,
-          front: revision.snapshot.front,
           back: revision.snapshot.back,
+          deck: revision.snapshot.deck,
           fieldValues: revision.snapshot.fieldValues,
+          front: revision.snapshot.front,
+          noteType: revision.snapshot.noteType,
           tags: [...revision.snapshot.tags],
           updatedAt: now,
         }
       : {
-          id: revision.cardId,
-          deck: revision.snapshot.deck,
-          noteType: revision.snapshot.noteType,
-          front: revision.snapshot.front,
           back: revision.snapshot.back,
-          fieldValues: revision.snapshot.fieldValues,
-          tags: [...revision.snapshot.tags],
           createdAt: now,
+          deck: revision.snapshot.deck,
+          fieldValues: revision.snapshot.fieldValues,
+          front: revision.snapshot.front,
+          id: revision.cardId,
+          noteType: revision.snapshot.noteType,
+          tags: [...revision.snapshot.tags],
           updatedAt: now,
         };
 
     const newRevision: CardRevision = {
-      id: createId(),
-      cardId: restoredCard.id,
       action: "restored",
-      timestamp: now,
+      cardId: restoredCard.id,
+      id: createId(),
       snapshot: {
         deck: restoredCard.deck,
         noteType: restoredCard.noteType,
@@ -549,6 +548,7 @@ export function HomePage() {
         fieldValues: restoredCard.fieldValues,
         tags: [...restoredCard.tags],
       },
+      timestamp: now,
     };
 
     const nextCards = existing
@@ -625,8 +625,8 @@ export function HomePage() {
     await persist(
       {
         ...workspace,
-        noteTypes: nextTypes,
         cards: nextCards,
+        noteTypes: nextTypes,
       },
       "Tipo de nota removido.",
     );
@@ -640,11 +640,11 @@ export function HomePage() {
             card.id === selectedCard.id
               ? {
                   ...card,
-                  deck: draft.deck.trim() || card.deck,
-                  noteType: draft.noteType,
-                  front: draft.front,
                   back: draft.back,
+                  deck: draft.deck.trim() || card.deck,
                   fieldValues: activeCustomNoteType ? { ...draft.fieldValues } : card.fieldValues,
+                  front: draft.front,
+                  noteType: draft.noteType,
                   tags: parseTags(draft.tagsInput),
                 }
               : card,
@@ -655,18 +655,18 @@ export function HomePage() {
     try {
       await exportCardsToApkg(cardsToExport, workspace.settings.packageName, workspace.noteTypes, {
         enableTypst: workspace.settings.enableTypst,
-        typstHeader: workspace.settings.typstHeader,
         media: workspace.media,
+        typstHeader: workspace.settings.typstHeader,
       });
       setToast({
-        type: "ok",
         message: `Pacote .apkg exportado com ${cardsToExport.length} card(s).`,
+        type: "ok",
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erro ao gerar pacote .apkg.";
       setToast({
-        type: "error",
         message: msg,
+        type: "error",
       });
       if (msg.includes(".colpkg")) {
         setNoteTypesOpen(true);
@@ -687,7 +687,7 @@ export function HomePage() {
     });
   }
 
-  async function handleRestoreBackup(payload: BackupPayload, mode: "replace" | "merge") {
+  async function handleRestoreBackup(payload: BackupPayload, mode: "merge" | "replace") {
     if (!workspace) return;
     const now = new Date().toISOString();
 
@@ -724,15 +724,15 @@ export function HomePage() {
 
     await persist(
       {
-        version: 1,
         cards: mergedCards,
         history: Array.from(historyById.values()),
-        noteTypes: Array.from(typesById.values()),
         media: Array.from(mediaById.values()),
+        noteTypes: Array.from(typesById.values()),
         settings: {
           ...workspace.settings,
           lastBackupAt: now,
         },
+        version: 1,
       },
       "Backup mesclado com os cards atuais.",
     );
@@ -750,11 +750,10 @@ export function HomePage() {
   async function handleClearAll() {
     await clearWorkspaceStorage();
     const empty: WorkspaceData = {
-      version: 1,
       cards: [],
       history: [],
-      noteTypes: [],
       media: [],
+      noteTypes: [],
       settings: {
         packageName: "anki-package-creator",
         defaultDeck: "Geral",
@@ -763,14 +762,15 @@ export function HomePage() {
         typstHeader: DEFAULT_TYPST_HEADER,
         previewCss: "",
       },
+      version: 1,
     };
     setSelectedCardId(null);
     setDraft({
-      deck: "Geral",
-      noteType: "basic",
-      front: "",
       back: "",
+      deck: "Geral",
       fieldValues: {},
+      front: "",
+      noteType: "basic",
       tagsInput: "",
     });
     setIsDirty(false);
@@ -867,27 +867,27 @@ export function HomePage() {
 
     const nextCards = workspace.cards.map((card) => ({
       ...card,
-      front: replaceInStr(card.front),
       back: replaceInStr(card.back),
       fieldValues: card.fieldValues
         ? Object.fromEntries(Object.entries(card.fieldValues).map(([k, v]) => [k, replaceInStr(v)]))
         : card.fieldValues,
+      front: replaceInStr(card.front),
     }));
 
     setDraft((prev) => ({
       ...prev,
-      front: replaceInStr(prev.front),
       back: replaceInStr(prev.back),
       fieldValues: Object.fromEntries(
         Object.entries(prev.fieldValues).map(([k, v]) => [k, replaceInStr(v)]),
       ),
+      front: replaceInStr(prev.front),
     }));
 
     await persist(
       {
         ...workspace,
-        media: nextMedia,
         cards: nextCards,
+        media: nextMedia,
       },
       `Arquivo renomeado para ${newFilename}.`,
     );
@@ -909,11 +909,10 @@ export function HomePage() {
     label: string,
     el: HTMLTextAreaElement,
     target:
-      | { kind: "builtin"; field: "front" | "back" }
-      | { kind: "custom"; fieldName: string; index: number },
+      | { field: "front" | "back"; kind: "builtin" }
+      | { fieldName: string; index: number; kind: "custom" },
   ) {
     activeEditorRef.current = {
-      label,
       insert: (text: string) => {
         const start = el.selectionStart ?? el.value.length;
         const end = el.selectionEnd ?? start;
@@ -948,6 +947,7 @@ export function HomePage() {
           el.setSelectionRange(nextCursorPos, nextCursorPos);
         });
       },
+      label,
     };
   }
 
@@ -957,7 +957,7 @@ export function HomePage() {
       const targetLabel = activeEditorRef.current.label;
       activeEditorRef.current.insert(token);
       setIsDirty(true);
-      setToast({ type: "ok", message: `Referência ${filename} inserida em ${targetLabel}.` });
+      setToast({ message: `Referência ${filename} inserida em ${targetLabel}.`, type: "ok" });
       return;
     }
 
@@ -966,10 +966,10 @@ export function HomePage() {
       front: prev.front ? `${prev.front} ${token}` : token,
     }));
     setIsDirty(true);
-    setToast({ type: "ok", message: `Referência ${filename} inserida na Frente.` });
+    setToast({ message: `Referência ${filename} inserida na Frente.`, type: "ok" });
   }
 
-  function wrapCodeDelimiter(field: "front" | "back", prefix: string, suffix: string) {
+  function wrapCodeDelimiter(field: "back" | "front", prefix: string, suffix: string) {
     const textarea = field === "front" ? frontTextareaRef.current : backTextareaRef.current;
     if (!textarea) {
       setDraft((prev) => ({
@@ -1008,8 +1008,8 @@ export function HomePage() {
     longPressTimerRef.current = window.setTimeout(() => {
       suppressClickRef.current = true;
       setCtxMenu({
-        open: true,
         card,
+        open: true,
         position: { x: startX, y: startY },
       });
       longPressTimerRef.current = null;
@@ -1030,8 +1030,8 @@ export function HomePage() {
     event.preventDefault();
     cancelLongPress();
     setCtxMenu({
-      open: true,
       card,
+      open: true,
       position: { x: event.clientX, y: event.clientY },
     });
   }
@@ -1061,31 +1061,31 @@ export function HomePage() {
       >
         <div className="flex shrink-0 items-center gap-1.5">
           <button
-            id="btn-new-card"
-            type="button"
-            disabled={customNoteTypes.length === 0}
-            onClick={handleCreateCard}
             className="btn-secondary px-3 py-1.5 text-xs"
+            disabled={customNoteTypes.length === 0}
+            id="btn-new-card"
+            onClick={handleCreateCard}
+            type="button"
           >
             + Novo card
           </button>
 
           <button
-            id="btn-duplicate-card"
-            type="button"
-            disabled={!selectedCard || customNoteTypes.length === 0}
-            onClick={() => handleDuplicateCard()}
             className="btn-secondary px-3 py-1.5 text-xs"
+            disabled={!selectedCard || customNoteTypes.length === 0}
+            id="btn-duplicate-card"
+            onClick={() => handleDuplicateCard()}
+            type="button"
           >
             Duplicar
           </button>
 
           <button
-            id="btn-delete-card"
-            type="button"
-            disabled={!selectedCard || customNoteTypes.length === 0}
-            onClick={() => setDeleteTargetCard(selectedCard)}
             className="btn-danger px-3 py-1.5 text-xs"
+            disabled={!selectedCard || customNoteTypes.length === 0}
+            id="btn-delete-card"
+            onClick={() => setDeleteTargetCard(selectedCard)}
+            type="button"
           >
             Excluir
           </button>
@@ -1106,56 +1106,56 @@ export function HomePage() {
           />
 
           <button
-            id="btn-open-typst-config"
-            type="button"
-            onClick={() => setTypstConfigOpen(true)}
             className="btn-secondary px-3 py-1.5 text-xs"
+            id="btn-open-typst-config"
+            onClick={() => setTypstConfigOpen(true)}
+            type="button"
           >
             Configurar Typst
           </button>
 
           <button
-            id="btn-open-preview-css"
-            type="button"
-            onClick={() => setPreviewCssOpen(true)}
             className="btn-secondary px-3 py-1.5 text-xs"
+            id="btn-open-preview-css"
+            onClick={() => setPreviewCssOpen(true)}
+            type="button"
           >
             CSS do preview
           </button>
 
           <button
-            id="btn-open-notetypes"
-            type="button"
-            onClick={() => setNoteTypesOpen(true)}
             className="btn-secondary px-3 py-1.5 text-xs"
+            id="btn-open-notetypes"
+            onClick={() => setNoteTypesOpen(true)}
+            type="button"
           >
             Tipos ({customNoteTypes.length})
           </button>
 
           <button
-            id="btn-open-history"
-            type="button"
-            onClick={() => setHistoryOpen(true)}
             className="btn-secondary px-3 py-1.5 text-xs"
+            id="btn-open-history"
+            onClick={() => setHistoryOpen(true)}
+            type="button"
           >
             Histórico ({workspace.history.length})
           </button>
 
           <button
-            id="btn-open-backup"
-            type="button"
-            onClick={() => setBackupOpen(true)}
             className="btn-secondary px-3 py-1.5 text-xs"
+            id="btn-open-backup"
+            onClick={() => setBackupOpen(true)}
+            type="button"
           >
             Backup
           </button>
 
           <button
-            id="btn-export-apkg"
-            type="button"
-            disabled={isExporting || workspace.cards.length === 0 || customNoteTypes.length === 0}
-            onClick={handleExportApkg}
             className="btn-primary px-3 py-1.5 text-xs"
+            disabled={isExporting || workspace.cards.length === 0 || customNoteTypes.length === 0}
+            id="btn-export-apkg"
+            onClick={handleExportApkg}
+            type="button"
           >
             {isExporting ? "Gerando .apkg…" : `Exportar .apkg (${workspace.cards.length})`}
           </button>
@@ -1164,13 +1164,13 @@ export function HomePage() {
 
       {toast ? (
         <div
-          role="status"
           className={[
             "rounded-xl border px-4 py-2.5 text-sm font-medium",
             toast.type === "ok"
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
               : "border-red-200 bg-red-50 text-red-900",
           ].join(" ")}
+          role="status"
         >
           {toast.message}
         </div>
@@ -1192,10 +1192,10 @@ export function HomePage() {
             </p>
           </div>
           <button
-            id="btn-required-import-colpkg"
-            type="button"
-            onClick={() => setNoteTypesOpen(true)}
             className="btn-primary px-5 py-2.5 text-sm"
+            id="btn-required-import-colpkg"
+            onClick={() => setNoteTypesOpen(true)}
+            type="button"
           >
             Enviar .colpkg / .apkg
           </button>
@@ -1217,17 +1217,17 @@ export function HomePage() {
                 </h2>
                 <div className="flex items-center gap-0.5">
                   <button
-                    id="btn-sidebar-import-types"
-                    type="button"
-                    onClick={() => setNoteTypesOpen(true)}
                     className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
+                    id="btn-sidebar-import-types"
+                    onClick={() => setNoteTypesOpen(true)}
+                    type="button"
                   >
                     + Tipo
                   </button>
                   <button
-                    type="button"
-                    onClick={handleCreateCard}
                     className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-50"
+                    onClick={handleCreateCard}
+                    type="button"
                   >
                     + Criar
                   </button>
@@ -1235,12 +1235,12 @@ export function HomePage() {
               </div>
 
               <input
+                className="w-full rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
                 id="card-search-input"
-                type="search"
-                value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Buscar cards…"
-                className="w-full rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                type="search"
+                value={searchQuery}
               />
 
               <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-0.5">
@@ -1260,20 +1260,20 @@ export function HomePage() {
                     return (
                       <li key={card.id}>
                         <button
-                          type="button"
-                          onClick={() => handleSelectCard(card)}
-                          onPointerDown={(event) => handleCardPointerDown(event, card)}
-                          onPointerMove={handleCardPointerMove}
-                          onPointerUp={cancelLongPress}
-                          onPointerLeave={cancelLongPress}
-                          onPointerCancel={cancelLongPress}
-                          onContextMenu={(event) => handleCardContextMenu(event, card)}
                           className={[
                             "flex w-full cursor-pointer select-none flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors",
                             isSelected
                               ? "border-stone-900 bg-stone-900 text-stone-50"
                               : "border-stone-200 bg-stone-50/70 text-stone-900 hover:border-stone-300 hover:bg-white",
                           ].join(" ")}
+                          onClick={() => handleSelectCard(card)}
+                          onContextMenu={(event) => handleCardContextMenu(event, card)}
+                          onPointerCancel={cancelLongPress}
+                          onPointerDown={(event) => handleCardPointerDown(event, card)}
+                          onPointerLeave={cancelLongPress}
+                          onPointerMove={handleCardPointerMove}
+                          onPointerUp={cancelLongPress}
+                          type="button"
                         >
                           <div className="flex items-center justify-between gap-1.5">
                             <span
@@ -1329,12 +1329,12 @@ export function HomePage() {
             {/* Metade inferior: Biblioteca de arquivos de mídia */}
             <MediaLibraryPane
               media={workspace.media}
-              onUploadMedia={(assets) => void handleUploadMedia(assets)}
+              onDeleteMedia={(asset) => void handleDeleteMedia(asset)}
+              onInsertMediaRef={handleInsertMediaFromSidebar}
               onRenameMedia={(asset, baseName, filename) =>
                 void handleRenameMedia(asset, baseName, filename)
               }
-              onDeleteMedia={(asset) => void handleDeleteMedia(asset)}
-              onInsertMediaRef={handleInsertMediaFromSidebar}
+              onUploadMedia={(assets) => void handleUploadMedia(assets)}
             />
           </aside>
 
@@ -1352,37 +1352,37 @@ export function HomePage() {
                 ) : null}
               </div>
               <div
-                role="tablist"
                 aria-label="Modo de edição"
                 className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5"
+                role="tablist"
               >
                 <button
-                  id="editor-mode-lexical"
-                  type="button"
-                  role="tab"
                   aria-selected={editorMode === "lexical"}
-                  onClick={() => setEditorMode("lexical")}
                   className={[
                     "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     editorMode === "lexical"
                       ? "bg-white text-stone-900 shadow-xs"
                       : "text-stone-600 hover:text-stone-900",
                   ].join(" ")}
+                  id="editor-mode-lexical"
+                  onClick={() => setEditorMode("lexical")}
+                  role="tab"
+                  type="button"
                 >
                   Lexical
                 </button>
                 <button
-                  id="editor-mode-code"
-                  type="button"
-                  role="tab"
                   aria-selected={editorMode === "code"}
-                  onClick={() => setEditorMode("code")}
                   className={[
                     "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     editorMode === "code"
                       ? "bg-white text-stone-900 shadow-xs"
                       : "text-stone-600 hover:text-stone-900",
                   ].join(" ")}
+                  id="editor-mode-code"
+                  onClick={() => setEditorMode("code")}
+                  role="tab"
+                  type="button"
                 >
                   Código
                 </button>
@@ -1393,26 +1393,26 @@ export function HomePage() {
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-stone-600">Baralho</span>
                 <input
+                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
                   id="field-deck"
-                  type="text"
-                  value={draft.deck}
                   onChange={(event) => updateDraft("deck", event.target.value)}
                   placeholder="Ex: Matemática::Álgebra"
-                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                  type="text"
+                  value={draft.deck}
                 />
               </label>
 
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-stone-600">Tipo de nota</span>
                 <select
+                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
                   id="field-note-type"
+                  onChange={(event) => handleNoteTypeChange(event.target.value)}
                   value={
                     customNoteTypes.some((nt) => nt.id === draft.noteType)
                       ? draft.noteType
                       : (customNoteTypes[0]?.id ?? "")
                   }
-                  onChange={(event) => handleNoteTypeChange(event.target.value)}
-                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
                 >
                   {customNoteTypes.map((nt) => (
                     <option key={nt.id} value={nt.id}>
@@ -1427,12 +1427,12 @@ export function HomePage() {
                   Tags <span className="text-stone-400">(vírgula)</span>
                 </span>
                 <input
+                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
                   id="field-tags"
-                  type="text"
-                  value={draft.tagsInput}
                   onChange={(event) => updateDraft("tagsInput", event.target.value)}
                   placeholder="ex: cálculo, prova-1, mathjax"
-                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                  type="text"
+                  value={draft.tagsInput}
                 />
               </label>
             </div>
@@ -1444,19 +1444,19 @@ export function HomePage() {
                     draft.fieldValues[fieldName] ??
                     (idx === 0 ? draft.front : idx === 1 ? draft.back : "");
                   return (
-                    <div key={fieldName} className="flex flex-col gap-2.5">
+                    <div className="flex flex-col gap-2.5" key={fieldName}>
                       {editorMode === "lexical" ? (
                         <LexicalFieldEditor
                           id={`custom-field-${idx}`}
                           label={fieldName}
-                          value={val}
-                          typstEnabled={workspace.settings.enableTypst}
                           media={workspace.media}
-                          placeholder={`Digite o conteúdo para ${fieldName}…`}
                           onChange={(html) => updateCustomField(fieldName, html, idx)}
                           onEditorFocus={(insert) => {
                             activeEditorRef.current = { label: fieldName, insert };
                           }}
+                          placeholder={`Digite o conteúdo para ${fieldName}…`}
+                          typstEnabled={workspace.settings.enableTypst}
+                          value={val}
                         />
                       ) : (
                         <label className="flex flex-col gap-1.5">
@@ -1464,7 +1464,6 @@ export function HomePage() {
                             {fieldName}
                           </span>
                           <HighlightedTextarea
-                            value={val}
                             onChange={(e) => updateCustomField(fieldName, e.target.value, idx)}
                             onFocus={(e) =>
                               registerCodeTextarea(fieldName, e.currentTarget, {
@@ -1473,18 +1472,19 @@ export function HomePage() {
                                 index: idx,
                               })
                             }
-                            rows={idx === 0 ? 4 : 3}
                             placeholder={`Conteúdo para ${fieldName} (suporta HTML, MathJax e Typst)`}
+                            rows={idx === 0 ? 4 : 3}
+                            value={val}
                           />
                         </label>
                       )}
                       <FieldPreviewBox
-                        label={fieldName}
                         content={val}
                         isCloze={isClozeCard && idx === 0}
+                        label={fieldName}
+                        media={workspace.media}
                         typstEnabled={workspace.settings.enableTypst}
                         typstHeader={workspace.settings.typstHeader}
-                        media={workspace.media}
                       />
                     </div>
                   );
@@ -1498,10 +1498,7 @@ export function HomePage() {
                     <LexicalFieldEditor
                       id="field-front-lexical"
                       label={isClozeCard ? "Texto (use {{c1::...}})" : "Frente"}
-                      value={draft.front}
-                      typstEnabled={workspace.settings.enableTypst}
                       media={workspace.media}
-                      placeholder="Digite a pergunta ou clique em \(\) / \[\] para inserir MathJax…"
                       onChange={(html) => updateDraft("front", html)}
                       onEditorFocus={(insert) => {
                         activeEditorRef.current = {
@@ -1509,75 +1506,76 @@ export function HomePage() {
                           insert,
                         };
                       }}
+                      placeholder="Digite a pergunta ou clique em \(\) / \[\] para inserir MathJax…"
+                      typstEnabled={workspace.settings.enableTypst}
+                      value={draft.front}
                     />
                   ) : (
                     <div className="flex flex-col gap-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <label
-                          htmlFor="field-front-code"
                           className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                          htmlFor="field-front-code"
                         >
                           {isClozeCard ? "Texto (use {{c1::...}})" : "Frente (HTML / LaTeX)"}
                         </label>
                         <div className="flex items-center gap-1">
                           <button
-                            type="button"
-                            title="Inserir bloco inline MathJax e posicionar o cursor dentro"
-                            onClick={() => wrapCodeDelimiter("front", "\\(", "\\)")}
                             className="toolbar-chip font-mono text-[11px]"
+                            onClick={() => wrapCodeDelimiter("front", "\\(", "\\)")}
+                            title="Inserir bloco inline MathJax e posicionar o cursor dentro"
+                            type="button"
                           >
                             {"\\(\\)"}
                           </button>
                           <button
-                            type="button"
-                            title="Inserir bloco display MathJax e posicionar o cursor dentro"
-                            onClick={() => wrapCodeDelimiter("front", "\\[", "\\]")}
                             className="toolbar-chip font-mono text-[11px]"
+                            onClick={() => wrapCodeDelimiter("front", "\\[", "\\]")}
+                            title="Inserir bloco display MathJax e posicionar o cursor dentro"
+                            type="button"
                           >
                             {"\\[\\]"}
                           </button>
                           {workspace.settings.enableTypst ? (
                             <>
                               <button
-                                type="button"
-                                title="Inserir fórmula Typst inline ($math$)"
-                                onClick={() => wrapCodeDelimiter("front", "$", "$")}
                                 className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                                onClick={() => wrapCodeDelimiter("front", "$", "$")}
+                                title="Inserir fórmula Typst inline ($math$)"
+                                type="button"
                               >
                                 {"$"}
                               </button>
                               <button
-                                type="button"
-                                title="Inserir bloco matemático Typst ($ math $)"
-                                onClick={() => wrapCodeDelimiter("front", "$ ", " $")}
                                 className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                                onClick={() => wrapCodeDelimiter("front", "$ ", " $")}
+                                title="Inserir bloco matemático Typst ($ math $)"
+                                type="button"
                               >
                                 {"$ $"}
                               </button>
                               <button
-                                type="button"
-                                title="Inserir documento Typst ($$ ... $$)"
-                                onClick={() => wrapCodeDelimiter("front", "$$\n", "\n$$")}
                                 className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                                onClick={() => wrapCodeDelimiter("front", "$$\n", "\n$$")}
+                                title="Inserir documento Typst ($$ ... $$)"
+                                type="button"
                               >
                                 {"$$ $$"}
                               </button>
                             </>
                           ) : null}
                           <button
-                            type="button"
-                            title="Inserir omissão Cloze e posicionar o cursor dentro"
-                            onClick={() => wrapCodeDelimiter("front", "{{c1::", "}}")}
                             className="toolbar-chip font-mono text-[11px]"
+                            onClick={() => wrapCodeDelimiter("front", "{{c1::", "}}")}
+                            title="Inserir omissão Cloze e posicionar o cursor dentro"
+                            type="button"
                           >
                             Cloze
                           </button>
                         </div>
                       </div>
                       <HighlightedTextarea
-                        textareaRef={frontTextareaRef}
                         id="field-front-code"
-                        value={draft.front}
                         onChange={(event) => updateDraft("front", event.target.value)}
                         onFocus={(event) =>
                           registerCodeTextarea(
@@ -1589,19 +1587,21 @@ export function HomePage() {
                             },
                           )
                         }
-                        rows={4}
                         placeholder="Escreva a pergunta em HTML, MathJax \(...\) ou Typst $$...$$"
+                        rows={4}
+                        textareaRef={frontTextareaRef}
+                        value={draft.front}
                       />
                     </div>
                   )}
 
                   <FieldPreviewBox
-                    label={isClozeCard ? "Cloze" : "Frente"}
                     content={draft.front}
                     isCloze={isClozeCard}
+                    label={isClozeCard ? "Cloze" : "Frente"}
+                    media={workspace.media}
                     typstEnabled={workspace.settings.enableTypst}
                     typstHeader={workspace.settings.typstHeader}
-                    media={workspace.media}
                   />
                 </div>
 
@@ -1611,10 +1611,7 @@ export function HomePage() {
                     <LexicalFieldEditor
                       id="field-back-lexical"
                       label={isClozeCard ? "Extra" : "Verso"}
-                      value={draft.back}
-                      typstEnabled={workspace.settings.enableTypst}
                       media={workspace.media}
-                      placeholder="Digite a resposta ou clique em \(\) / \[\] para inserir MathJax…"
                       onChange={(html) => updateDraft("back", html)}
                       onEditorFocus={(insert) => {
                         activeEditorRef.current = {
@@ -1622,56 +1619,59 @@ export function HomePage() {
                           insert,
                         };
                       }}
+                      placeholder="Digite a resposta ou clique em \(\) / \[\] para inserir MathJax…"
+                      typstEnabled={workspace.settings.enableTypst}
+                      value={draft.back}
                     />
                   ) : (
                     <div className="flex flex-col gap-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <label
-                          htmlFor="field-back-code"
                           className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                          htmlFor="field-back-code"
                         >
                           {isClozeCard ? "Extra (HTML / LaTeX)" : "Verso (HTML / LaTeX)"}
                         </label>
                         <div className="flex items-center gap-1">
                           <button
-                            type="button"
-                            title="Inserir bloco inline MathJax e posicionar o cursor dentro"
-                            onClick={() => wrapCodeDelimiter("back", "\\(", "\\)")}
                             className="toolbar-chip font-mono text-[11px]"
+                            onClick={() => wrapCodeDelimiter("back", "\\(", "\\)")}
+                            title="Inserir bloco inline MathJax e posicionar o cursor dentro"
+                            type="button"
                           >
                             {"\\(\\)"}
                           </button>
                           <button
-                            type="button"
-                            title="Inserir bloco display MathJax e posicionar o cursor dentro"
-                            onClick={() => wrapCodeDelimiter("back", "\\[", "\\]")}
                             className="toolbar-chip font-mono text-[11px]"
+                            onClick={() => wrapCodeDelimiter("back", "\\[", "\\]")}
+                            title="Inserir bloco display MathJax e posicionar o cursor dentro"
+                            type="button"
                           >
                             {"\\[\\]"}
                           </button>
                           {workspace.settings.enableTypst ? (
                             <>
                               <button
-                                type="button"
-                                title="Inserir fórmula Typst inline ($math$)"
-                                onClick={() => wrapCodeDelimiter("back", "$", "$")}
                                 className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                                onClick={() => wrapCodeDelimiter("back", "$", "$")}
+                                title="Inserir fórmula Typst inline ($math$)"
+                                type="button"
                               >
                                 {"$"}
                               </button>
                               <button
-                                type="button"
-                                title="Inserir bloco matemático Typst ($ math $)"
-                                onClick={() => wrapCodeDelimiter("back", "$ ", " $")}
                                 className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                                onClick={() => wrapCodeDelimiter("back", "$ ", " $")}
+                                title="Inserir bloco matemático Typst ($ math $)"
+                                type="button"
                               >
                                 {"$ $"}
                               </button>
                               <button
-                                type="button"
-                                title="Inserir documento Typst ($$ ... $$)"
-                                onClick={() => wrapCodeDelimiter("back", "$$\n", "\n$$")}
                                 className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                                onClick={() => wrapCodeDelimiter("back", "$$\n", "\n$$")}
+                                title="Inserir documento Typst ($$ ... $$)"
+                                type="button"
                               >
                                 {"$$ $$"}
                               </button>
@@ -1680,9 +1680,7 @@ export function HomePage() {
                         </div>
                       </div>
                       <HighlightedTextarea
-                        textareaRef={backTextareaRef}
                         id="field-back-code"
-                        value={draft.back}
                         onChange={(event) => updateDraft("back", event.target.value)}
                         onFocus={(event) =>
                           registerCodeTextarea(
@@ -1694,18 +1692,20 @@ export function HomePage() {
                             },
                           )
                         }
-                        rows={5}
                         placeholder="Escreva a resposta, $math$, $ math $ ou documento $$ ... $$"
+                        rows={5}
+                        textareaRef={backTextareaRef}
+                        value={draft.back}
                       />
                     </div>
                   )}
 
                   <FieldPreviewBox
-                    label={isClozeCard ? "Extra" : "Verso"}
                     content={draft.back}
+                    label={isClozeCard ? "Extra" : "Verso"}
+                    media={workspace.media}
                     typstEnabled={workspace.settings.enableTypst}
                     typstHeader={workspace.settings.typstHeader}
-                    media={workspace.media}
                   />
                 </div>
               </div>
@@ -1715,8 +1715,8 @@ export function HomePage() {
               <div className="flex flex-wrap gap-1.5 border-t border-stone-100 pt-3">
                 {parsedDraftTags.map((tag) => (
                   <span
-                    key={tag}
                     className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-[11px] text-stone-600"
+                    key={tag}
                   >
                     #{tag}
                   </span>
@@ -1736,10 +1736,10 @@ export function HomePage() {
               </span>
 
               <button
-                id="btn-save-card"
-                type="button"
-                onClick={handleSaveCard}
                 className="btn-primary px-4 py-2 text-xs"
+                id="btn-save-card"
+                onClick={handleSaveCard}
+                type="button"
               >
                 Salvar revisão no histórico
               </button>
@@ -1794,68 +1794,68 @@ export function HomePage() {
 
       {/* Menu flutuante ao segurar / botão direito no card */}
       <CardContextMenu
-        open={ctxMenu.open}
-        position={ctxMenu.position}
         cardLabel={ctxMenu.card ? stripSnippet(ctxMenu.card.front) : ""}
         onClose={() => setCtxMenu({ open: false, card: null, position: null })}
-        onDuplicate={() => {
-          if (ctxMenu.card) void handleDuplicateCard(ctxMenu.card);
-        }}
         onDelete={() => {
           if (ctxMenu.card) setDeleteTargetCard(ctxMenu.card);
         }}
+        onDuplicate={() => {
+          if (ctxMenu.card) void handleDuplicateCard(ctxMenu.card);
+        }}
+        open={ctxMenu.open}
+        position={ctxMenu.position}
       />
 
       {/* Modais com @floating-ui/react */}
       <TypstConfigModal
-        open={typstConfigOpen}
         onOpenChange={setTypstConfigOpen}
-        typstHeader={workspace.settings.typstHeader}
         onSaveHeader={(header) => void handleSaveTypstHeader(header)}
+        open={typstConfigOpen}
+        typstHeader={workspace.settings.typstHeader}
       />
 
       <PreviewCssModal
-        open={previewCssOpen}
         onOpenChange={setPreviewCssOpen}
-        previewCss={workspace.settings.previewCss}
         onSaveCss={(css) => void handleSavePreviewCss(css)}
+        open={previewCssOpen}
+        previewCss={workspace.settings.previewCss}
       />
 
       <NoteTypesModal
-        open={noteTypesOpen}
-        onOpenChange={setNoteTypesOpen}
         noteTypes={customNoteTypes}
         onAddNoteTypes={(types) => void handleAddNoteTypes(types)}
         onDeleteNoteType={(id) => void handleDeleteNoteType(id)}
+        onOpenChange={setNoteTypesOpen}
+        open={noteTypesOpen}
       />
 
       <HistoryModal
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
-        history={workspace.history}
         customNoteTypes={customNoteTypes}
-        selectedCardId={selectedCardId}
+        history={workspace.history}
+        onOpenChange={setHistoryOpen}
         onRestore={handleRestoreRevision}
+        open={historyOpen}
+        selectedCardId={selectedCardId}
       />
 
       <BackupModal
-        open={backupOpen}
-        onOpenChange={setBackupOpen}
-        workspace={workspace}
         onBackupExported={handleBackupExported}
-        onRestoreBackup={handleRestoreBackup}
-        onResetSamples={handleResetSamples}
         onClearAll={handleClearAll}
+        onOpenChange={setBackupOpen}
+        onResetSamples={handleResetSamples}
+        onRestoreBackup={handleRestoreBackup}
+        open={backupOpen}
+        workspace={workspace}
       />
 
       <Modal
-        open={deleteTargetCard !== null}
+        description="O card será removido da lista atual. Revisões já salvas permanecem no histórico para restauração."
         onOpenChange={(open) => {
           if (!open) setDeleteTargetCard(null);
         }}
-        title="Excluir card"
-        description="O card será removido da lista atual. Revisões já salvas permanecem no histórico para restauração."
+        open={deleteTargetCard !== null}
         size="sm"
+        title="Excluir card"
       >
         <div className="flex flex-col gap-5">
           <p className="m-0 max-h-32 overflow-y-auto break-words [overflow-wrap:anywhere] rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm text-stone-700">
@@ -1863,13 +1863,13 @@ export function HomePage() {
           </p>
           <div className="flex justify-end gap-2">
             <button
-              type="button"
-              onClick={() => setDeleteTargetCard(null)}
               className="btn-secondary"
+              onClick={() => setDeleteTargetCard(null)}
+              type="button"
             >
               Cancelar
             </button>
-            <button type="button" onClick={handleConfirmDelete} className="btn-danger">
+            <button className="btn-danger" onClick={handleConfirmDelete} type="button">
               Confirmar exclusão
             </button>
           </div>

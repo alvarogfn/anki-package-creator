@@ -46,12 +46,12 @@ import {
 interface LexicalFieldEditorProps {
   id: string;
   label: string;
-  value: string;
-  placeholder: string;
-  typstEnabled?: boolean;
   media?: MediaAsset[];
   onChange: (html: string) => void;
   onEditorFocus?: (insertAtCursor: (text: string) => void) => void;
+  placeholder: string;
+  typstEnabled?: boolean;
+  value: string;
 }
 
 const COLOR_SWATCHES = [
@@ -87,7 +87,7 @@ function htmlFragmentToCode(raw: string): string {
 function appendHtmlChunk(
   editor: Parameters<typeof $generateNodesFromDOM>[0],
   chunk: string,
-  targetParagraph: { current: ReturnType<typeof $createParagraphNode> | null },
+  targetParagraph: { current: null | ReturnType<typeof $createParagraphNode> },
 ) {
   if (!chunk.trim()) return;
   const htmlInput =
@@ -113,11 +113,11 @@ function appendHtmlChunk(
 }
 
 function SyncExternalValuePlugin({
-  value,
   lastEmittedRef,
+  value,
 }: {
-  value: string;
   lastEmittedRef: React.MutableRefObject<string>;
+  value: string;
 }) {
   const [editor] = useLexicalComposerContext();
 
@@ -143,8 +143,8 @@ function SyncExternalValuePlugin({
 
         HYDRATE_FORMULA_REGEX.lastIndex = 0;
         let cursor = 0;
-        let match: RegExpExecArray | null;
-        const targetParagraph: { current: ReturnType<typeof $createParagraphNode> | null } = {
+        let match: null | RegExpExecArray;
+        const targetParagraph: { current: null | ReturnType<typeof $createParagraphNode> } = {
           current: null,
         };
 
@@ -219,27 +219,27 @@ function SyncExternalValuePlugin({
 }
 
 const INLINE_TRIGGER_PATTERNS: Array<{
-  regex: RegExp;
   create: (code: string) => FormulaBlockNode | FormulaInlineNode;
+  regex: RegExp;
 }> = [
   {
-    regex: /\$\$([^$]+)\$\$$/,
     create: (code) => $createFormulaBlockNode("typst-doc", code.trim(), true),
+    regex: /\$\$([^$]+)\$\$$/,
   },
   {
-    regex: /\\\[([^\]]*)\\\]$/,
     create: (code) => $createFormulaBlockNode("mjx-block", code.trim(), true),
+    regex: /\\\[([^\]]*)\\\]$/,
   },
   {
-    regex: /\\\(([^)]*)\\\)$/,
     create: (code) => $createFormulaInlineNode("mjx-inline", code, true),
+    regex: /\\\(([^)]*)\\\)$/,
   },
   {
-    regex: /\$(?!\$)([^$]+)\$$/,
     create: (code) =>
       /^\s/.test(code) && /\s$/.test(code)
         ? $createFormulaBlockNode("typst-math-block", code.trim(), true)
         : $createFormulaInlineNode("typst-inline", code, true),
+    regex: /\$(?!\$)([^$]+)\$$/,
   },
 ];
 
@@ -311,10 +311,10 @@ function AutoConvertFormulaPlugin() {
 interface SavedRange {
   anchorKey: string;
   anchorOffset: number;
-  anchorType: "text" | "element";
+  anchorType: "element" | "text";
   focusKey: string;
   focusOffset: number;
-  focusType: "text" | "element";
+  focusType: "element" | "text";
 }
 
 function ActiveEditorPlugin({
@@ -323,7 +323,7 @@ function ActiveEditorPlugin({
   onEditorFocus?: (insertAtCursor: (text: string) => void) => void;
 }) {
   const [editor] = useLexicalComposerContext();
-  const savedRangeRef = useRef<SavedRange | null>(null);
+  const savedRangeRef = useRef<null | SavedRange>(null);
   const onEditorFocusRef = useRef(onEditorFocus);
 
   useEffect(() => {
@@ -442,7 +442,7 @@ function SyntaxHighlightPlugin() {
 
 function MediaAutocompletePlugin({ media }: { media: MediaAsset[] }) {
   const [editor] = useLexicalComposerContext();
-  const [query, setQuery] = useState<string | null>(null);
+  const [query, setQuery] = useState<null | string>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
   const matches = useMemo(() => {
@@ -504,26 +504,26 @@ function MediaAutocompletePlugin({ media }: { media: MediaAsset[] }) {
 
   return (
     <div
-      role="listbox"
       aria-label="Autocomplete de mídia"
       className="absolute right-3 bottom-2 left-3 z-20 max-h-48 overflow-y-auto rounded-xl border border-stone-200 bg-white p-1 shadow-lg"
+      role="listbox"
     >
       {matches.map((asset, idx) => (
         <button
-          key={asset.id}
-          type="button"
-          role="option"
           aria-selected={idx === activeIndex}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            selectMedia(asset);
-          }}
           className={[
             "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors",
             idx === activeIndex
               ? "bg-stone-900 text-stone-50"
               : "text-stone-700 hover:bg-stone-100",
           ].join(" ")}
+          key={asset.id}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            selectMedia(asset);
+          }}
+          role="option"
+          type="button"
         >
           <span className="truncate font-mono">{asset.filename}</span>
           <span className="shrink-0 text-[10px] opacity-75">
@@ -535,7 +535,7 @@ function MediaAutocompletePlugin({ media }: { media: MediaAsset[] }) {
   );
 }
 
-function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media: MediaAsset[] }) {
+function LexicalToolbar({ media, typstEnabled }: { media: MediaAsset[]; typstEnabled: boolean }) {
   const [editor] = useLexicalComposerContext();
   const [activeColor, setActiveColor] = useState("#dc2626");
   const [activeHighlight, setActiveHighlight] = useState("#fef08a");
@@ -546,7 +546,7 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
     editor.focus();
   }
 
-  function applyColor(color: string | null) {
+  function applyColor(color: null | string) {
     editor.update(() => {
       const selection = $getSelection();
       if ($isRangeSelection(selection)) {
@@ -557,7 +557,7 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
     editor.focus();
   }
 
-  function applyHighlight(bgColor: string | null) {
+  function applyHighlight(bgColor: null | string) {
     editor.update(() => {
       const selection = $getSelection();
       if ($isRangeSelection(selection)) {
@@ -643,45 +643,45 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
   return (
     <div className="relative flex flex-wrap items-center gap-1 border-b border-stone-200 bg-stone-50 px-2.5 py-1.5">
       <button
-        type="button"
-        title="Negrito"
-        onClick={() => format("bold")}
         className="toolbar-chip font-bold"
+        onClick={() => format("bold")}
+        title="Negrito"
+        type="button"
       >
         B
       </button>
       <button
-        type="button"
-        title="Itálico"
-        onClick={() => format("italic")}
         className="toolbar-chip italic"
+        onClick={() => format("italic")}
+        title="Itálico"
+        type="button"
       >
         I
       </button>
       <button
-        type="button"
-        title="Sublinhado"
-        onClick={() => format("underline")}
         className="toolbar-chip underline"
+        onClick={() => format("underline")}
+        title="Sublinhado"
+        type="button"
       >
         U
       </button>
       <button
-        type="button"
-        title="Código inline"
-        onClick={() => format("code")}
         className="toolbar-chip font-mono"
+        onClick={() => format("code")}
+        title="Código inline"
+        type="button"
       >
         {"</>"}
       </button>
 
-      <span className="mx-1 h-4 w-px bg-stone-300" aria-hidden="true" />
+      <span aria-hidden="true" className="mx-1 h-4 w-px bg-stone-300" />
 
       {/* Seletor de cor */}
-      <div className="flex items-center gap-1" role="group" aria-label="Cor do texto">
+      <div aria-label="Cor do texto" className="flex items-center gap-1" role="group">
         <label
-          title="Escolher cor personalizada"
           className="toolbar-chip relative flex items-center gap-1 overflow-hidden px-1.5"
+          title="Escolher cor personalizada"
         >
           <span className="text-[11px] font-semibold">A</span>
           <span
@@ -689,55 +689,55 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
             style={{ backgroundColor: activeColor }}
           />
           <input
-            type="color"
-            value={activeColor}
-            onChange={(e) => applyColor(e.target.value)}
             aria-label="Seletor de cor do texto"
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            onChange={(e) => applyColor(e.target.value)}
+            type="color"
+            value={activeColor}
           />
         </label>
 
         {COLOR_SWATCHES.map((swatch) => (
           <button
-            key={swatch}
-            type="button"
-            title={`Cor ${swatch}`}
             aria-label={`Aplicar cor ${swatch}`}
-            onClick={() => applyColor(swatch)}
             className="h-4 w-4 cursor-pointer rounded-full border border-stone-300 transition-transform hover:scale-110"
+            key={swatch}
+            onClick={() => applyColor(swatch)}
             style={{ backgroundColor: swatch }}
+            title={`Cor ${swatch}`}
+            type="button"
           />
         ))}
 
         <button
-          type="button"
-          title="Remover cor do texto"
           aria-label="Remover cor do texto"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => applyColor(null)}
           className="toolbar-chip min-w-5 px-1 text-[11px] text-stone-500"
+          onClick={() => applyColor(null)}
+          onMouseDown={(e) => e.preventDefault()}
+          title="Remover cor do texto"
+          type="button"
         >
           ×
         </button>
       </div>
 
-      <span className="mx-1 h-4 w-px bg-stone-300" aria-hidden="true" />
+      <span aria-hidden="true" className="mx-1 h-4 w-px bg-stone-300" />
 
       {/* Marcador de texto (background-color) */}
-      <div className="flex items-center gap-1" role="group" aria-label="Marcador de texto">
+      <div aria-label="Marcador de texto" className="flex items-center gap-1" role="group">
         <label
-          title="Escolher cor do marcador de texto"
           className="toolbar-chip relative flex items-center gap-1 overflow-hidden px-1.5"
+          title="Escolher cor do marcador de texto"
         >
           <svg
             aria-hidden="true"
-            viewBox="0 0 24 24"
+            className="h-3.5 w-3.5"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="h-3.5 w-3.5"
+            strokeWidth="2"
+            viewBox="0 0 24 24"
           >
             <path d="m9 11-6 6v3h9l3-3" />
             <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
@@ -747,56 +747,56 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
             style={{ backgroundColor: activeHighlight }}
           />
           <input
-            type="color"
-            value={activeHighlight}
-            onChange={(e) => applyHighlight(e.target.value)}
             aria-label="Seletor de cor do marcador de texto"
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            onChange={(e) => applyHighlight(e.target.value)}
+            type="color"
+            value={activeHighlight}
           />
         </label>
 
         {HIGHLIGHT_SWATCHES.map((swatch) => (
           <button
-            key={swatch}
-            type="button"
-            title={`Marca-texto ${swatch}`}
             aria-label={`Aplicar marcador ${swatch}`}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => applyHighlight(swatch)}
             className="h-4 w-4 cursor-pointer rounded-sm border border-stone-300 transition-transform hover:scale-110"
+            key={swatch}
+            onClick={() => applyHighlight(swatch)}
+            onMouseDown={(e) => e.preventDefault()}
             style={{ backgroundColor: swatch }}
+            title={`Marca-texto ${swatch}`}
+            type="button"
           />
         ))}
 
         <button
-          type="button"
-          title="Remover marcador de texto"
           aria-label="Remover marcador de texto"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => applyHighlight(null)}
           className="toolbar-chip min-w-5 px-1 text-[11px] text-stone-500"
+          onClick={() => applyHighlight(null)}
+          onMouseDown={(e) => e.preventDefault()}
+          title="Remover marcador de texto"
+          type="button"
         >
           ×
         </button>
       </div>
 
-      <span className="mx-1 h-4 w-px bg-stone-300" aria-hidden="true" />
+      <span aria-hidden="true" className="mx-1 h-4 w-px bg-stone-300" />
 
       <button
-        type="button"
-        title="Inserir caixa inline MathJax (\(...\))"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => insertFormulaInline("mjx-inline")}
         className="toolbar-chip font-mono text-xs"
+        onClick={() => insertFormulaInline("mjx-inline")}
+        onMouseDown={(e) => e.preventDefault()}
+        title="Inserir caixa inline MathJax (\(...\))"
+        type="button"
       >
         {"\\(\\)"}
       </button>
       <button
-        type="button"
-        title="Inserir bloco MathJax (\[...\])"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => insertFormulaBlock("mjx-block")}
         className="toolbar-chip font-mono text-xs"
+        onClick={() => insertFormulaBlock("mjx-block")}
+        onMouseDown={(e) => e.preventDefault()}
+        title="Inserir bloco MathJax (\[...\])"
+        type="button"
       >
         {"\\[\\]"}
       </button>
@@ -804,29 +804,29 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
       {typstEnabled ? (
         <>
           <button
-            type="button"
-            title="Inserir caixa inline Typst ($math$)"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => insertFormulaInline("typst-inline")}
             className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
+            onClick={() => insertFormulaInline("typst-inline")}
+            onMouseDown={(e) => e.preventDefault()}
+            title="Inserir caixa inline Typst ($math$)"
+            type="button"
           >
             {"$"}
           </button>
           <button
-            type="button"
-            title="Inserir bloco matemático Typst ($ math $)"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => insertFormulaBlock("typst-math-block")}
             className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
+            onClick={() => insertFormulaBlock("typst-math-block")}
+            onMouseDown={(e) => e.preventDefault()}
+            title="Inserir bloco matemático Typst ($ math $)"
+            type="button"
           >
             {"$ $"}
           </button>
           <button
-            type="button"
-            title="Inserir bloco de documento Typst ($$ ... $$)"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => insertFormulaBlock("typst-doc")}
             className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
+            onClick={() => insertFormulaBlock("typst-doc")}
+            onMouseDown={(e) => e.preventDefault()}
+            title="Inserir bloco de documento Typst ($$ ... $$)"
+            type="button"
           >
             {"$$ $$"}
           </button>
@@ -834,21 +834,21 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
       ) : null}
 
       <button
-        type="button"
-        title="Inserir omissão Cloze e posicionar o cursor dentro"
-        onClick={() => wrapWithDelimiters("{{c1::", "}}")}
         className="toolbar-chip font-mono text-xs"
+        onClick={() => wrapWithDelimiters("{{c1::", "}}")}
+        title="Inserir omissão Cloze e posicionar o cursor dentro"
+        type="button"
       >
         Cloze
       </button>
 
       <div className="relative">
         <button
-          type="button"
-          title="Inserir referência de mídia (ou digite @ no editor)"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setMediaMenuOpen((prev) => !prev)}
           className="toolbar-chip text-xs"
+          onClick={() => setMediaMenuOpen((prev) => !prev)}
+          onMouseDown={(e) => e.preventDefault()}
+          title="Inserir referência de mídia (ou digite @ no editor)"
+          type="button"
         >
           @ Mídia
         </button>
@@ -862,13 +862,13 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
             ) : (
               media.map((asset) => (
                 <button
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-stone-700 hover:bg-stone-100"
                   key={asset.id}
-                  type="button"
                   onMouseDown={(e) => {
                     e.preventDefault();
                     insertMediaToken(asset.filename);
                   }}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-stone-700 hover:bg-stone-100"
+                  type="button"
                 >
                   <span className="truncate font-mono">{asset.filename}</span>
                 </button>
@@ -884,12 +884,12 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
 export function LexicalFieldEditor({
   id,
   label,
-  value,
-  placeholder,
-  typstEnabled = false,
   media = [],
   onChange,
   onEditorFocus,
+  placeholder,
+  typstEnabled = false,
+  value,
 }: LexicalFieldEditorProps) {
   const lastEmittedRef = useRef<string>("");
 
@@ -903,9 +903,9 @@ export function LexicalFieldEditor({
       paragraph: "m-0 mb-1.5 last:mb-0",
       text: {
         bold: "font-semibold",
+        code: "rounded bg-stone-100 px-1 py-0.5 font-mono text-[0.9em] text-stone-800",
         italic: "italic",
         underline: "underline",
-        code: "rounded bg-stone-100 px-1 py-0.5 font-mono text-[0.9em] text-stone-800",
       },
     },
   };
@@ -928,32 +928,32 @@ export function LexicalFieldEditor({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+      <label className="text-xs font-semibold uppercase tracking-wide text-stone-500" htmlFor={id}>
         {label}
       </label>
       <div className="overflow-hidden rounded-xl border border-stone-200 bg-white transition-colors focus-within:border-stone-400">
         <LexicalComposer initialConfig={initialConfig}>
-          <LexicalToolbar typstEnabled={typstEnabled} media={media} />
+          <LexicalToolbar media={media} typstEnabled={typstEnabled} />
           <div className="relative min-h-28 px-3.5 py-3 text-sm leading-relaxed text-stone-900">
             <RichTextPlugin
               contentEditable={
-                <ContentEditable id={id} className="min-h-20 outline-none" aria-label={label} />
+                <ContentEditable aria-label={label} className="min-h-20 outline-none" id={id} />
               }
+              ErrorBoundary={LexicalErrorBoundary}
               placeholder={
                 <div className="pointer-events-none absolute top-3 left-3.5 text-sm text-stone-400">
                   {placeholder}
                 </div>
               }
-              ErrorBoundary={LexicalErrorBoundary}
             />
             <MediaAutocompletePlugin media={media} />
           </div>
           <HistoryPlugin />
-          <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
+          <OnChangePlugin ignoreSelectionChange onChange={handleChange} />
           <ActiveEditorPlugin onEditorFocus={onEditorFocus} />
           <AutoConvertFormulaPlugin />
           <SyntaxHighlightPlugin />
-          <SyncExternalValuePlugin value={value} lastEmittedRef={lastEmittedRef} />
+          <SyncExternalValuePlugin lastEmittedRef={lastEmittedRef} value={value} />
         </LexicalComposer>
       </div>
     </div>

@@ -21,32 +21,24 @@ export type { FormulaBlockKind, FormulaInlineKind };
 
 type SerializedFormulaBlockNode = Spread<
   {
-    kind: FormulaBlockKind;
     code: string;
+    kind: FormulaBlockKind;
   },
   SerializedLexicalNode
 >;
 
 type SerializedFormulaInlineNode = Spread<
   {
-    kind: FormulaInlineKind;
     code: string;
+    kind: FormulaInlineKind;
   },
   SerializedLexicalNode
 >;
 
 export class FormulaBlockNode extends DecoratorNode<ReactNode> {
-  __kind: FormulaBlockKind;
-  __code: string;
   __autoFocus: boolean;
-
-  static getType(): string {
-    return "formula-block";
-  }
-
-  static clone(node: FormulaBlockNode): FormulaBlockNode {
-    return new FormulaBlockNode(node.__kind, node.__code, node.__autoFocus, node.__key);
-  }
+  __code: string;
+  __kind: FormulaBlockKind;
 
   constructor(kind: FormulaBlockKind, code = "", autoFocus = false, key?: NodeKey) {
     super(key);
@@ -55,24 +47,33 @@ export class FormulaBlockNode extends DecoratorNode<ReactNode> {
     this.__autoFocus = autoFocus;
   }
 
+  static clone(node: FormulaBlockNode): FormulaBlockNode {
+    return new FormulaBlockNode(node.__kind, node.__code, node.__autoFocus, node.__key);
+  }
+
+  static getType(): string {
+    return "formula-block";
+  }
+
+  static importJSON(serializedNode: SerializedFormulaBlockNode): FormulaBlockNode {
+    return new FormulaBlockNode(serializedNode.kind, serializedNode.code, false);
+  }
+
   createDOM(_config: EditorConfig): HTMLElement {
     const el = document.createElement("div");
     el.className = "my-1";
     return el;
   }
 
-  updateDOM(): false {
-    return false;
-  }
-
-  setCode(code: string) {
-    const writable = this.getWritable();
-    writable.__code = code;
-    writable.__autoFocus = false;
-  }
-
-  isInline(): false {
-    return false;
+  decorate(): ReactNode {
+    return (
+      <FormulaBlockWidget
+        nodeKey={this.getKey()}
+        kind={this.__kind}
+        initialCode={this.__code}
+        autoFocus={this.__autoFocus}
+      />
+    );
   }
 
   exportDOM(): DOMExportOutput {
@@ -97,49 +98,7 @@ export class FormulaBlockNode extends DecoratorNode<ReactNode> {
     };
   }
 
-  static importJSON(serializedNode: SerializedFormulaBlockNode): FormulaBlockNode {
-    return new FormulaBlockNode(serializedNode.kind, serializedNode.code, false);
-  }
-
-  decorate(): ReactNode {
-    return (
-      <FormulaBlockWidget
-        nodeKey={this.getKey()}
-        kind={this.__kind}
-        initialCode={this.__code}
-        autoFocus={this.__autoFocus}
-      />
-    );
-  }
-}
-
-export class FormulaInlineNode extends DecoratorNode<ReactNode> {
-  __kind: FormulaInlineKind;
-  __code: string;
-  __autoFocus: boolean;
-
-  static getType(): string {
-    return "formula-inline";
-  }
-
-  static clone(node: FormulaInlineNode): FormulaInlineNode {
-    return new FormulaInlineNode(node.__kind, node.__code, node.__autoFocus, node.__key);
-  }
-
-  constructor(kind: FormulaInlineKind, code = "", autoFocus = false, key?: NodeKey) {
-    super(key);
-    this.__kind = kind;
-    this.__code = code;
-    this.__autoFocus = autoFocus;
-  }
-
-  createDOM(_config: EditorConfig): HTMLElement {
-    const el = document.createElement("span");
-    el.className = "inline";
-    return el;
-  }
-
-  updateDOM(): false {
+  isInline(): false {
     return false;
   }
 
@@ -149,8 +108,50 @@ export class FormulaInlineNode extends DecoratorNode<ReactNode> {
     writable.__autoFocus = false;
   }
 
-  isInline(): true {
-    return true;
+  updateDOM(): false {
+    return false;
+  }
+}
+
+export class FormulaInlineNode extends DecoratorNode<ReactNode> {
+  __autoFocus: boolean;
+  __code: string;
+  __kind: FormulaInlineKind;
+
+  constructor(kind: FormulaInlineKind, code = "", autoFocus = false, key?: NodeKey) {
+    super(key);
+    this.__kind = kind;
+    this.__code = code;
+    this.__autoFocus = autoFocus;
+  }
+
+  static clone(node: FormulaInlineNode): FormulaInlineNode {
+    return new FormulaInlineNode(node.__kind, node.__code, node.__autoFocus, node.__key);
+  }
+
+  static getType(): string {
+    return "formula-inline";
+  }
+
+  static importJSON(serializedNode: SerializedFormulaInlineNode): FormulaInlineNode {
+    return new FormulaInlineNode(serializedNode.kind, serializedNode.code, false);
+  }
+
+  createDOM(_config: EditorConfig): HTMLElement {
+    const el = document.createElement("span");
+    el.className = "inline";
+    return el;
+  }
+
+  decorate(): ReactNode {
+    return (
+      <FormulaInlineWidget
+        nodeKey={this.getKey()}
+        kind={this.__kind}
+        initialCode={this.__code}
+        autoFocus={this.__autoFocus}
+      />
+    );
   }
 
   exportDOM(): DOMExportOutput {
@@ -173,19 +174,18 @@ export class FormulaInlineNode extends DecoratorNode<ReactNode> {
     };
   }
 
-  static importJSON(serializedNode: SerializedFormulaInlineNode): FormulaInlineNode {
-    return new FormulaInlineNode(serializedNode.kind, serializedNode.code, false);
+  isInline(): true {
+    return true;
   }
 
-  decorate(): ReactNode {
-    return (
-      <FormulaInlineWidget
-        nodeKey={this.getKey()}
-        kind={this.__kind}
-        initialCode={this.__code}
-        autoFocus={this.__autoFocus}
-      />
-    );
+  setCode(code: string) {
+    const writable = this.getWritable();
+    writable.__code = code;
+    writable.__autoFocus = false;
+  }
+
+  updateDOM(): false {
+    return false;
   }
 }
 

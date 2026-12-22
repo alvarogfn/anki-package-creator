@@ -9,26 +9,26 @@ import {
 
 interface HighlightedTextareaProps {
   id?: string;
-  value: string;
-  rows?: number;
-  placeholder?: string;
-  textareaRef?: RefObject<HTMLTextAreaElement | null>;
   onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
   onFocus?: (event: React.FocusEvent<HTMLTextAreaElement>) => void;
+  placeholder?: string;
+  rows?: number;
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
+  value: string;
 }
 
 export function HighlightedTextarea({
   id,
-  value,
-  rows = 4,
-  placeholder,
-  textareaRef,
   onChange,
   onFocus,
+  placeholder,
+  rows = 4,
+  textareaRef,
+  value,
 }: HighlightedTextareaProps) {
   const preRef = useRef<HTMLPreElement>(null);
   const [shikiTick, setShikiTick] = useState(0);
-  const [theme, setTheme] = useState<"light" | "dark">(getActiveAppTheme);
+  const [theme, setTheme] = useState<"dark" | "light">(getActiveAppTheme);
 
   useEffect(() => {
     const offShiki = onShikiReady(() => setShikiTick((n) => n + 1));
@@ -54,33 +54,33 @@ export function HighlightedTextarea({
 
   return (
     <div
-      style={{ minHeight: `${rows * 1.625 + 1.5}rem` }}
       className="hl-code-editor relative overflow-hidden rounded-xl border border-stone-200 bg-stone-50 transition-colors focus-within:border-stone-400 focus-within:bg-white"
+      style={{ minHeight: `${rows * 1.625 + 1.5}rem` }}
     >
       <pre
-        ref={preRef}
         aria-hidden="true"
         className="pointer-events-none m-0 min-h-full w-full overflow-hidden whitespace-pre-wrap break-words p-3 font-mono text-[13px] leading-relaxed text-stone-900"
+        ref={preRef}
       >
         <code dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
       </pre>
       <textarea
-        ref={textareaRef}
+        autoCapitalize="off"
+        autoComplete="off"
+        autoCorrect="off"
+        className="absolute inset-0 h-full w-full resize-none border-0 bg-transparent p-3 font-mono text-[13px] leading-relaxed text-transparent caret-stone-900 outline-none placeholder:text-stone-400"
+        data-enable-grammarly="false"
+        data-gramm="false"
+        data-gramm_editor="false"
         id={id}
-        value={value}
         onChange={onChange}
         onFocus={onFocus}
         onScroll={handleScroll}
+        placeholder={placeholder}
+        ref={textareaRef}
         rows={rows}
         spellCheck={false}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        data-gramm="false"
-        data-gramm_editor="false"
-        data-enable-grammarly="false"
-        placeholder={placeholder}
-        className="absolute inset-0 h-full w-full resize-none border-0 bg-transparent p-3 font-mono text-[13px] leading-relaxed text-transparent caret-stone-900 outline-none placeholder:text-stone-400"
+        value={value}
       />
     </div>
   );
