@@ -1,18 +1,22 @@
-import { type SqlJsStatic } from "sql.js";
-import initSqlJs from "sql.js";
+import { Collection, Deck, DeckConfig, Note, Notetype, Package } from "ankipack";
+import initSqlJs, { type SqlJsStatic } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm-browser.wasm?url";
-import { Deck, DeckConfig, Note, Notetype, Package } from "ankipack";
-import { type StudyCard } from "./schemas";
+import { isBuiltinNoteType, type CustomNoteType, type StudyCard } from "./schemas";
 
 let sqlPromise: Promise<SqlJsStatic> | null = null;
 
-function getSql(): Promise<SqlJsStatic> {
+export function getSql(): Promise<SqlJsStatic> {
   if (!sqlPromise) {
     sqlPromise = initSqlJs({
       locateFile: () => sqlWasmUrl,
     });
   }
   return sqlPromise;
+}
+
+export async function openAnkiCollection(bytes: Uint8Array): Promise<Collection> {
+  const SQL = await getSql();
+  return Collection.open(bytes, SQL);
 }
 
 const DEFAULT_CARD_CSS = `
@@ -51,7 +55,11 @@ function normalizeForAnki(content: string): string {
   return content.replace(/\n/g, "<br>");
 }
 
-export async function exportCardsToApkg(cards: StudyCard[], packageName: string): Promise<void> {
+export async function exportCardsToApkg(
+  cards: StudyCard[],
+  packageName: string,
+  customNoteTypes: CustomNoteType[] = [],
+): Promise<void> {
   if (cards.length === 0) {
     throw new Error("Adicione ao menos um card antes de exportar o pacote .apkg.");
   }
@@ -65,6 +73,26 @@ export async function exportCardsToApkg(cards: StudyCard[], packageName: string)
     css: DEFAULT_CARD_CSS,
   });
   const clozeType = Notetype.cloze({ name: "APC Cloze", css: DEFAULT_CARD_CSS });
+  const customTypeInstances = new Map<string, Notetype>();
+
+  const getCustomNotetypeInstance = (def: CustomNoteType): Notetype => {
+    const existing = customTypeInstances.get(def.id);
+    if (existing) return existing;
+
+    const instance = new Notetype({
+      name: def.name,
+      type: def.kind,
+      css: def.css || DEFAULT_CARD_CSS,
+      fields: def.fields.map((name) => ({ name })),
+      templates: def.templates.map((tpl) => ({
+        name: tpl.name,
+        questionFormat: tpl.questionFormat,
+        answerFormat: tpl.answerFormat,
+      })),
+    });
+    customTypeInstances.set(def.id, instance);
+    return instance;
+  };
 
   const decksMap = new Map<string, Deck>();
 
@@ -85,16 +113,35 @@ export async function exportCardsToApkg(cards: StudyCard[], packageName: string)
       pkg.addDeck(deck);
     }
 
-    const notetype =
-      card.noteType === "cloze"
-        ? clozeType
-        : card.noteType === "basic_reversed"
-          ? reversedType
-          : basicType;
+    let notetype: Notetype;
+    let fields: string[];
+
+    if (isBuiltinNoteType(card.noteType)) {
+      notetype =
+        card.noteType === "cloze"
+          ? clozeType
+          : card.noteType === "basic_reversed"
+            ? reversedType
+            : basicType;
+      fields = [normalizeForAnki(card.front), normalizeForAnki(card.back)];
+    } else {
+      const customDef = customNoteTypes.find((nt) => nt.id === card.noteType);
+      if (customDef) {
+        notetype = getCustomNotetypeInstance(customDef);
+        fields = customDef.fields.map((fieldName, idx) => {
+          const raw =
+            card.fieldValues?.[fieldName] ?? (idx === 0 ? card.front : idx === 1 ? card.back : "");
+          return normalizeForAnki(raw);
+        });
+      } else {
+        notetype = basicType;
+        fields = [normalizeForAnki(card.front), normalizeForAnki(card.back)];
+      }
+    }
 
     const note = new Note({
       notetype,
-      fields: [normalizeForAnki(card.front), normalizeForAnki(card.back)],
+      fields,
       tags: card.tags,
       guid: card.id,
     });

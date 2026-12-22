@@ -1,11 +1,17 @@
 import { useMemo, useState } from "react";
-import { NOTE_TYPE_LABELS, REVISION_ACTION_LABELS, type CardRevision } from "../lib/schemas";
+import {
+  getNoteTypeLabel,
+  REVISION_ACTION_LABELS,
+  type CardRevision,
+  type CustomNoteType,
+} from "../lib/schemas";
 import { Modal } from "./Modal";
 
 interface HistoryModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   history: CardRevision[];
+  customNoteTypes: CustomNoteType[];
   selectedCardId: string | null;
   onRestore: (revision: CardRevision) => void;
 }
@@ -34,6 +40,7 @@ export function HistoryModal({
   open,
   onOpenChange,
   history,
+  customNoteTypes,
   selectedCardId,
   onRestore,
 }: HistoryModalProps) {
@@ -103,7 +110,7 @@ export function HistoryModal({
                       {entry.snapshot.deck}
                     </span>
                     <span className="rounded bg-stone-200/70 px-1.5 py-0.5 text-[11px] text-stone-600">
-                      {NOTE_TYPE_LABELS[entry.snapshot.noteType]}
+                      {getNoteTypeLabel(entry.snapshot.noteType, customNoteTypes)}
                     </span>
                   </div>
                   <time className="font-mono text-[11px] text-stone-500" dateTime={entry.timestamp}>

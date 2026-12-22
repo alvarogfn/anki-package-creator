@@ -1,7 +1,29 @@
 import { z } from "zod";
 
-export const CardNoteTypeSchema = z.enum(["basic", "basic_reversed", "cloze"]);
+export const BuiltinNoteTypeSchema = z.enum(["basic", "basic_reversed", "cloze"]);
+export type BuiltinNoteType = z.infer<typeof BuiltinNoteTypeSchema>;
+
+export const CardNoteTypeSchema = z.string().min(1);
 export type CardNoteType = z.infer<typeof CardNoteTypeSchema>;
+
+export const NoteTypeTemplateSchema = z.object({
+  name: z.string().min(1),
+  questionFormat: z.string(),
+  answerFormat: z.string(),
+});
+export type NoteTypeTemplate = z.infer<typeof NoteTypeTemplateSchema>;
+
+export const CustomNoteTypeSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(120),
+  kind: z.enum(["normal", "cloze"]),
+  fields: z.array(z.string().min(1)).min(1),
+  templates: z.array(NoteTypeTemplateSchema).min(1),
+  css: z.string(),
+  source: z.enum(["custom", "apkg", "txt"]),
+  createdAt: z.string().datetime(),
+});
+export type CustomNoteType = z.infer<typeof CustomNoteTypeSchema>;
 
 export const CardSchema = z.object({
   id: z.string().min(1),
@@ -9,6 +31,7 @@ export const CardSchema = z.object({
   noteType: CardNoteTypeSchema,
   front: z.string(),
   back: z.string(),
+  fieldValues: z.record(z.string(), z.string()).optional(),
   tags: z.array(z.string().trim().min(1).max(40)),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -28,6 +51,7 @@ export const CardRevisionSchema = z.object({
     noteType: CardNoteTypeSchema,
     front: z.string(),
     back: z.string(),
+    fieldValues: z.record(z.string(), z.string()).optional(),
     tags: z.array(z.string()),
   }),
 });
@@ -44,6 +68,7 @@ export const WorkspaceDataSchema = z.object({
   version: z.literal(1),
   cards: z.array(CardSchema),
   history: z.array(CardRevisionSchema),
+  noteTypes: z.array(CustomNoteTypeSchema).default([]),
   settings: DeckSettingsSchema,
 });
 export type WorkspaceData = z.infer<typeof WorkspaceDataSchema>;
@@ -56,7 +81,7 @@ export const BackupPayloadSchema = z.object({
 });
 export type BackupPayload = z.infer<typeof BackupPayloadSchema>;
 
-export const NOTE_TYPE_LABELS: Record<CardNoteType, string> = {
+export const NOTE_TYPE_LABELS: Record<BuiltinNoteType, string> = {
   basic: "Básico",
   basic_reversed: "Básico + Invertido",
   cloze: "Omissão (Cloze)",
@@ -68,3 +93,14 @@ export const REVISION_ACTION_LABELS: Record<CardRevisionAction, string> = {
   restored: "Restaurado",
   imported: "Importado",
 };
+
+export function isBuiltinNoteType(id: string): id is BuiltinNoteType {
+  return id === "basic" || id === "basic_reversed" || id === "cloze";
+}
+
+export function getNoteTypeLabel(id: string, customNoteTypes: CustomNoteType[]): string {
+  if (isBuiltinNoteType(id)) {
+    return NOTE_TYPE_LABELS[id];
+  }
+  return customNoteTypes.find((nt) => nt.id === id)?.name ?? id;
+}

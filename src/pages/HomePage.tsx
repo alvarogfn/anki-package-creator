@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BackupModal } from "../components/BackupModal";
+import { CardContextMenu } from "../components/CardContextMenu";
 import { CardPreview } from "../components/CardPreview";
 import { HistoryModal } from "../components/HistoryModal";
 import { LexicalFieldEditor } from "../components/LexicalFieldEditor";
 import { Modal } from "../components/Modal";
+import { NoteTypesModal } from "../components/NoteTypesModal";
 import { exportCardsToApkg } from "../lib/apkg";
 import { hasMathJax } from "../lib/mathjax";
 import {
-  NOTE_TYPE_LABELS,
+  getNoteTypeLabel,
+  isBuiltinNoteType,
   type BackupPayload,
   type CardNoteType,
   type CardRevision,
+  type CustomNoteType,
   type StudyCard,
   type WorkspaceData,
 } from "../lib/schemas";
@@ -27,10 +31,13 @@ interface DraftState {
   noteType: CardNoteType;
   front: string;
   back: string;
+  fieldValues: Record<string, string>;
   tagsInput: string;
 }
 
 type EditorMode = "code" | "lexical";
+
+const LONG_PRESS_MS = 450;
 
 function cardToDraft(card: StudyCard): DraftState {
   return {
@@ -38,6 +45,7 @@ function cardToDraft(card: StudyCard): DraftState {
     noteType: card.noteType,
     front: card.front,
     back: card.back,
+    fieldValues: card.fieldValues ? { ...card.fieldValues } : {},
     tagsInput: card.tags.join(", "),
   };
 }
@@ -70,6 +78,7 @@ export function HomePage() {
     noteType: "basic",
     front: "",
     back: "",
+    fieldValues: {},
     tagsInput: "",
   });
   const [editorMode, setEditorMode] = useState<EditorMode>("code");
@@ -80,7 +89,19 @@ export function HomePage() {
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [noteTypesOpen, setNoteTypesOpen] = useState(false);
+  const [deleteTargetCard, setDeleteTargetCard] = useState<StudyCard | null>(null);
+
+  // Floating context menu state (long-press / right-click on card list item)
+  const [ctxMenu, setCtxMenu] = useState<{
+    open: boolean;
+    card: StudyCard | null;
+    position: { x: number; y: number } | null;
+  }>({ open: false, card: null, position: null });
+
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -103,6 +124,26 @@ export function HomePage() {
     const timer = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressStartRef.current = null;
+  };
+
+  useEffect(() => () => cancelLongPress(), []);
+
+  const customNoteTypes = useMemo(() => workspace?.noteTypes ?? [], [workspace]);
+
+  const activeCustomNoteType = useMemo(
+    () =>
+      isBuiltinNoteType(draft.noteType)
+        ? undefined
+        : customNoteTypes.find((nt) => nt.id === draft.noteType),
+    [customNoteTypes, draft.noteType],
+  );
 
   const selectedCard = useMemo(
     () => workspace?.cards.find((card) => card.id === selectedCardId) ?? null,
@@ -138,6 +179,10 @@ export function HomePage() {
   }
 
   function handleSelectCard(card: StudyCard) {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
     setSelectedCardId(card.id);
     setDraft(cardToDraft(card));
     setIsDirty(false);
@@ -145,6 +190,39 @@ export function HomePage() {
 
   function updateDraft<K extends keyof DraftState>(key: K, value: DraftState[K]) {
     setDraft((prev) => ({ ...prev, [key]: value }));
+    setIsDirty(true);
+  }
+
+  function updateCustomField(fieldName: string, value: string, index: number) {
+    setDraft((prev) => ({
+      ...prev,
+      front: index === 0 ? value : prev.front,
+      back: index === 1 ? value : prev.back,
+      fieldValues: {
+        ...prev.fieldValues,
+        [fieldName]: value,
+      },
+    }));
+    setIsDirty(true);
+  }
+
+  function handleNoteTypeChange(nextType: CardNoteType) {
+    const customDef = customNoteTypes.find((nt) => nt.id === nextType);
+    if (customDef) {
+      const nextFields: Record<string, string> = { ...draft.fieldValues };
+      customDef.fields.forEach((fieldName, idx) => {
+        if (nextFields[fieldName] === undefined) {
+          nextFields[fieldName] = idx === 0 ? draft.front : idx === 1 ? draft.back : "";
+        }
+      });
+      setDraft((prev) => ({
+        ...prev,
+        noteType: nextType,
+        fieldValues: nextFields,
+      }));
+    } else {
+      setDraft((prev) => ({ ...prev, noteType: nextType }));
+    }
     setIsDirty(true);
   }
 
@@ -157,6 +235,7 @@ export function HomePage() {
       noteType: "basic",
       front: "",
       back: "",
+      fieldValues: {},
       tags: [],
       createdAt: now,
       updatedAt: now,
@@ -172,6 +251,7 @@ export function HomePage() {
         noteType: newCard.noteType,
         front: newCard.front,
         back: newCard.back,
+        fieldValues: {},
         tags: [],
       },
     };
@@ -193,6 +273,7 @@ export function HomePage() {
     const now = new Date().toISOString();
     const normalizedDeck = draft.deck.trim() || workspace.settings.defaultDeck || "Geral";
     const tags = parseTags(draft.tagsInput);
+    const fieldValues = activeCustomNoteType ? { ...draft.fieldValues } : undefined;
 
     if (!selectedCard) {
       const created: StudyCard = {
@@ -201,6 +282,7 @@ export function HomePage() {
         noteType: draft.noteType,
         front: draft.front,
         back: draft.back,
+        fieldValues,
         tags,
         createdAt: now,
         updatedAt: now,
@@ -215,6 +297,7 @@ export function HomePage() {
           noteType: created.noteType,
           front: created.front,
           back: created.back,
+          fieldValues,
           tags,
         },
       };
@@ -238,6 +321,7 @@ export function HomePage() {
       noteType: draft.noteType,
       front: draft.front,
       back: draft.back,
+      fieldValues,
       tags,
       updatedAt: now,
     };
@@ -252,6 +336,7 @@ export function HomePage() {
         noteType: updated.noteType,
         front: updated.front,
         back: updated.back,
+        fieldValues,
         tags,
       },
     };
@@ -268,17 +353,22 @@ export function HomePage() {
     );
   }
 
-  async function handleDuplicateCard() {
-    if (!workspace || !selectedCard) return;
+  async function handleDuplicateCard(source?: StudyCard) {
+    if (!workspace) return;
+    const target = source ?? selectedCard;
+    if (!target) return;
+
     const now = new Date().toISOString();
+    const isCurrentDraft = !source || source.id === selectedCardId;
     const copy: StudyCard = {
-      ...selectedCard,
+      ...target,
       id: createId(),
-      deck: draft.deck.trim() || selectedCard.deck,
-      noteType: draft.noteType,
-      front: draft.front,
-      back: draft.back,
-      tags: parseTags(draft.tagsInput),
+      deck: isCurrentDraft ? draft.deck.trim() || target.deck : target.deck,
+      noteType: isCurrentDraft ? draft.noteType : target.noteType,
+      front: isCurrentDraft ? draft.front : target.front,
+      back: isCurrentDraft ? draft.back : target.back,
+      fieldValues: isCurrentDraft ? { ...draft.fieldValues } : target.fieldValues,
+      tags: isCurrentDraft ? parseTags(draft.tagsInput) : [...target.tags],
       createdAt: now,
       updatedAt: now,
     };
@@ -292,6 +382,7 @@ export function HomePage() {
         noteType: copy.noteType,
         front: copy.front,
         back: copy.back,
+        fieldValues: copy.fieldValues,
         tags: [...copy.tags],
       },
     };
@@ -310,24 +401,28 @@ export function HomePage() {
   }
 
   async function handleConfirmDelete() {
-    if (!workspace || !selectedCard) return;
-    const remaining = workspace.cards.filter((card) => card.id !== selectedCard.id);
-    const nextSelected = remaining[0] ?? null;
+    if (!workspace || !deleteTargetCard) return;
+    const remaining = workspace.cards.filter((card) => card.id !== deleteTargetCard.id);
 
-    setSelectedCardId(nextSelected?.id ?? null);
-    setDraft(
-      nextSelected
-        ? cardToDraft(nextSelected)
-        : {
-            deck: workspace.settings.defaultDeck,
-            noteType: "basic",
-            front: "",
-            back: "",
-            tagsInput: "",
-          },
-    );
-    setIsDirty(false);
-    setDeleteOpen(false);
+    if (deleteTargetCard.id === selectedCardId) {
+      const nextSelected = remaining[0] ?? null;
+      setSelectedCardId(nextSelected?.id ?? null);
+      setDraft(
+        nextSelected
+          ? cardToDraft(nextSelected)
+          : {
+              deck: workspace.settings.defaultDeck,
+              noteType: "basic",
+              front: "",
+              back: "",
+              fieldValues: {},
+              tagsInput: "",
+            },
+      );
+      setIsDirty(false);
+    }
+
+    setDeleteTargetCard(null);
     await persist(
       {
         ...workspace,
@@ -349,6 +444,7 @@ export function HomePage() {
           noteType: revision.snapshot.noteType,
           front: revision.snapshot.front,
           back: revision.snapshot.back,
+          fieldValues: revision.snapshot.fieldValues,
           tags: [...revision.snapshot.tags],
           updatedAt: now,
         }
@@ -358,6 +454,7 @@ export function HomePage() {
           noteType: revision.snapshot.noteType,
           front: revision.snapshot.front,
           back: revision.snapshot.back,
+          fieldValues: revision.snapshot.fieldValues,
           tags: [...revision.snapshot.tags],
           createdAt: now,
           updatedAt: now,
@@ -373,6 +470,7 @@ export function HomePage() {
         noteType: restoredCard.noteType,
         front: restoredCard.front,
         back: restoredCard.back,
+        fieldValues: restoredCard.fieldValues,
         tags: [...restoredCard.tags],
       },
     };
@@ -394,6 +492,37 @@ export function HomePage() {
     );
   }
 
+  async function handleAddNoteTypes(newTypes: CustomNoteType[]) {
+    if (!workspace || newTypes.length === 0) return;
+    const nextTypes = [...workspace.noteTypes, ...newTypes];
+    await persist(
+      {
+        ...workspace,
+        noteTypes: nextTypes,
+      },
+      `${newTypes.length} tipo(s) de nota adicionado(s).`,
+    );
+  }
+
+  async function handleDeleteNoteType(id: string) {
+    if (!workspace) return;
+    const nextTypes = workspace.noteTypes.filter((nt) => nt.id !== id);
+    const nextCards = workspace.cards.map((card) =>
+      card.noteType === id ? { ...card, noteType: "basic" } : card,
+    );
+    if (draft.noteType === id) {
+      setDraft((prev) => ({ ...prev, noteType: "basic" }));
+    }
+    await persist(
+      {
+        ...workspace,
+        noteTypes: nextTypes,
+        cards: nextCards,
+      },
+      "Tipo de nota removido.",
+    );
+  }
+
   async function handleExportApkg() {
     if (!workspace) return;
     const cardsToExport =
@@ -406,6 +535,7 @@ export function HomePage() {
                   noteType: draft.noteType,
                   front: draft.front,
                   back: draft.back,
+                  fieldValues: activeCustomNoteType ? { ...draft.fieldValues } : card.fieldValues,
                   tags: parseTags(draft.tagsInput),
                 }
               : card,
@@ -414,7 +544,7 @@ export function HomePage() {
 
     setIsExporting(true);
     try {
-      await exportCardsToApkg(cardsToExport, workspace.settings.packageName);
+      await exportCardsToApkg(cardsToExport, workspace.settings.packageName, workspace.noteTypes);
       setToast({
         type: "ok",
         message: `Pacote .apkg exportado com ${cardsToExport.length} card(s).`,
@@ -461,6 +591,10 @@ export function HomePage() {
     for (const rev of workspace.history) historyById.set(rev.id, rev);
     for (const rev of payload.data.history) historyById.set(rev.id, rev);
 
+    const typesById = new Map<string, CustomNoteType>();
+    for (const nt of workspace.noteTypes) typesById.set(nt.id, nt);
+    for (const nt of payload.data.noteTypes) typesById.set(nt.id, nt);
+
     const mergedCards = Array.from(cardsById.values());
     const nextSelected = mergedCards.find((c) => c.id === selectedCardId) ?? mergedCards[0] ?? null;
     setSelectedCardId(nextSelected?.id ?? null);
@@ -472,6 +606,7 @@ export function HomePage() {
         version: 1,
         cards: mergedCards,
         history: Array.from(historyById.values()),
+        noteTypes: Array.from(typesById.values()),
         settings: {
           ...workspace.settings,
           lastBackupAt: now,
@@ -496,6 +631,7 @@ export function HomePage() {
       version: 1,
       cards: [],
       history: [],
+      noteTypes: [],
       settings: {
         packageName: "anki-package-creator",
         defaultDeck: "Geral",
@@ -508,6 +644,7 @@ export function HomePage() {
       noteType: "basic",
       front: "",
       back: "",
+      fieldValues: {},
       tagsInput: "",
     });
     setIsDirty(false);
@@ -520,6 +657,43 @@ export function HomePage() {
       [field]: prev[field] ? `${prev[field]}${snippet}` : snippet,
     }));
     setIsDirty(true);
+  }
+
+  function handleCardPointerDown(event: React.PointerEvent<HTMLButtonElement>, card: StudyCard) {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    cancelLongPress();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    longPressStartRef.current = { x: startX, y: startY };
+    longPressTimerRef.current = window.setTimeout(() => {
+      suppressClickRef.current = true;
+      setCtxMenu({
+        open: true,
+        card,
+        position: { x: startX, y: startY },
+      });
+      longPressTimerRef.current = null;
+      longPressStartRef.current = null;
+    }, LONG_PRESS_MS);
+  }
+
+  function handleCardPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!longPressStartRef.current) return;
+    const dx = Math.abs(event.clientX - longPressStartRef.current.x);
+    const dy = Math.abs(event.clientY - longPressStartRef.current.y);
+    if (dx > 8 || dy > 8) {
+      cancelLongPress();
+    }
+  }
+
+  function handleCardContextMenu(event: React.MouseEvent<HTMLButtonElement>, card: StudyCard) {
+    event.preventDefault();
+    cancelLongPress();
+    setCtxMenu({
+      open: true,
+      card,
+      position: { x: event.clientX, y: event.clientY },
+    });
   }
 
   if (!workspace) {
@@ -539,9 +713,9 @@ export function HomePage() {
       {/* Barra de ferramentas superior */}
       <section
         aria-label="Barra de ferramentas do pacote"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-xs"
+        className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-xs"
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="package-name-input">
             Nome do pacote APKG
           </label>
@@ -557,7 +731,7 @@ export function HomePage() {
               });
             }}
             placeholder="nome-do-pacote"
-            className="w-48 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 font-mono text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white sm:w-56"
+            className="w-44 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 font-mono text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white sm:w-52"
           />
 
           <button
@@ -577,7 +751,7 @@ export function HomePage() {
             id="btn-duplicate-card"
             type="button"
             disabled={!selectedCard}
-            onClick={handleDuplicateCard}
+            onClick={() => handleDuplicateCard()}
             className="btn-secondary"
           >
             Duplicar
@@ -587,7 +761,7 @@ export function HomePage() {
             id="btn-delete-card"
             type="button"
             disabled={!selectedCard}
-            onClick={() => setDeleteOpen(true)}
+            onClick={() => setDeleteTargetCard(selectedCard)}
             className="btn-danger"
           >
             Excluir
@@ -599,11 +773,20 @@ export function HomePage() {
               isDirty ? "bg-amber-50 text-amber-800" : "bg-stone-100 text-stone-600",
             ].join(" ")}
           >
-            {isDirty ? "Alterações não salvas" : "Salvo no IndexedDB"}
+            {isDirty ? "Não salvo" : "Salvo"}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-open-notetypes"
+            type="button"
+            onClick={() => setNoteTypesOpen(true)}
+            className="btn-secondary"
+          >
+            Tipos ({customNoteTypes.length})
+          </button>
+
           <button
             id="btn-open-history"
             type="button"
@@ -648,8 +831,8 @@ export function HomePage() {
         </div>
       ) : null}
 
-      {/* Grid principal: sidebar sticky + editor lado a lado + preview */}
-      <div className="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+      {/* Grid principal: sidebar sticky + editor lado a lado + preview sticky */}
+      <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* Lista sticky de cards à esquerda */}
         <aside
           aria-label="Lista de cards criados"
@@ -673,9 +856,13 @@ export function HomePage() {
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Buscar por texto, baralho ou tag…"
+            placeholder="Buscar cards…"
             className="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
           />
+
+          <p className="m-0 text-[11px] text-stone-400">
+            Segure ou clique com o botão direito em um card para abrir ações.
+          </p>
 
           <ul className="m-0 flex list-none flex-col gap-2 overflow-y-auto p-0 pr-0.5">
             {filteredCards.length === 0 ? (
@@ -691,8 +878,14 @@ export function HomePage() {
                     <button
                       type="button"
                       onClick={() => handleSelectCard(card)}
+                      onPointerDown={(event) => handleCardPointerDown(event, card)}
+                      onPointerMove={handleCardPointerMove}
+                      onPointerUp={cancelLongPress}
+                      onPointerLeave={cancelLongPress}
+                      onPointerCancel={cancelLongPress}
+                      onContextMenu={(event) => handleCardContextMenu(event, card)}
                       className={[
-                        "flex w-full cursor-pointer flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors",
+                        "flex w-full cursor-pointer select-none flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors",
                         isSelected
                           ? "border-stone-900 bg-stone-900 text-stone-50"
                           : "border-stone-200 bg-stone-50/70 text-stone-900 hover:border-stone-300 hover:bg-white",
@@ -718,7 +911,7 @@ export function HomePage() {
                               : "bg-stone-200/80 text-stone-700",
                           ].join(" ")}
                         >
-                          {NOTE_TYPE_LABELS[card.noteType]}
+                          {getNoteTypeLabel(card.noteType, customNoteTypes)}
                         </span>
                         {mathBadge ? (
                           <span
@@ -741,10 +934,10 @@ export function HomePage() {
           </ul>
         </aside>
 
-        {/* Área lado a lado: Editor à esquerda + Preview à direita */}
-        <section className="grid min-w-0 items-stretch gap-5 xl:grid-cols-2">
+        {/* Área lado a lado: Editor à esquerda + Preview sticky à direita (já em md+) */}
+        <section className="grid min-w-0 items-start gap-4 md:grid-cols-2">
           {/* Coluna do Editor */}
-          <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
+          <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
                 Editor do card
@@ -800,19 +993,41 @@ export function HomePage() {
                 />
               </label>
 
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-stone-600">Tipo de nota</span>
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="field-note-type" className="text-xs font-medium text-stone-600">
+                    Tipo de nota
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setNoteTypesOpen(true)}
+                    className="cursor-pointer text-[11px] font-medium text-amber-800 hover:underline"
+                  >
+                    + Importar / Criar
+                  </button>
+                </div>
                 <select
                   id="field-note-type"
                   value={draft.noteType}
-                  onChange={(event) => updateDraft("noteType", event.target.value as CardNoteType)}
+                  onChange={(event) => handleNoteTypeChange(event.target.value)}
                   className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
                 >
-                  <option value="basic">Básico</option>
-                  <option value="basic_reversed">Básico + Invertido</option>
-                  <option value="cloze">Omissão (Cloze)</option>
+                  <optgroup label="Nativos">
+                    <option value="basic">Básico</option>
+                    <option value="basic_reversed">Básico + Invertido</option>
+                    <option value="cloze">Omissão (Cloze)</option>
+                  </optgroup>
+                  {customNoteTypes.length > 0 ? (
+                    <optgroup label="Personalizados / Importados">
+                      {customNoteTypes.map((nt) => (
+                        <option key={nt.id} value={nt.id}>
+                          {nt.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null}
                 </select>
-              </label>
+              </div>
             </div>
 
             <label className="flex flex-col gap-1">
@@ -829,7 +1044,38 @@ export function HomePage() {
               />
             </label>
 
-            {editorMode === "code" ? (
+            {activeCustomNoteType ? (
+              <div className="flex flex-col gap-4">
+                {activeCustomNoteType.fields.map((fieldName, idx) => {
+                  const val =
+                    draft.fieldValues[fieldName] ??
+                    (idx === 0 ? draft.front : idx === 1 ? draft.back : "");
+                  return editorMode === "code" ? (
+                    <label key={fieldName} className="flex flex-col gap-1.5">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                        {fieldName}
+                      </span>
+                      <textarea
+                        value={val}
+                        onChange={(e) => updateCustomField(fieldName, e.target.value, idx)}
+                        rows={idx === 0 ? 4 : 3}
+                        placeholder={`Conteúdo para ${fieldName} (suporta HTML e MathJax)`}
+                        className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                      />
+                    </label>
+                  ) : (
+                    <LexicalFieldEditor
+                      key={fieldName}
+                      id={`custom-field-${idx}`}
+                      label={fieldName}
+                      value={val}
+                      placeholder={`Digite o conteúdo para ${fieldName}…`}
+                      onChange={(html) => updateCustomField(fieldName, html, idx)}
+                    />
+                  );
+                })}
+              </div>
+            ) : editorMode === "code" ? (
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -869,9 +1115,9 @@ export function HomePage() {
                     id="field-front-code"
                     value={draft.front}
                     onChange={(event) => updateDraft("front", event.target.value)}
-                    rows={6}
+                    rows={5}
                     placeholder="Escreva a pergunta em HTML ou LaTeX: \(ax^2 + bx + c = 0\)"
-                    className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3.5 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                    className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
                   />
                 </div>
 
@@ -909,9 +1155,9 @@ export function HomePage() {
                     id="field-back-code"
                     value={draft.back}
                     onChange={(event) => updateDraft("back", event.target.value)}
-                    rows={7}
+                    rows={6}
                     placeholder="Escreva a resposta, explicação ou fórmulas em bloco $$...$$"
-                    className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3.5 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                    className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
                   />
                 </div>
               </div>
@@ -935,24 +1181,49 @@ export function HomePage() {
             )}
           </div>
 
-          {/* Coluna do Preview */}
+          {/* Coluna do Preview (sticky ao lado do editor) */}
           <div className="min-w-0">
             <CardPreview
               deck={draft.deck}
               noteType={draft.noteType}
+              customNoteTypes={customNoteTypes}
               front={draft.front}
               back={draft.back}
+              fieldValues={draft.fieldValues}
               tags={parsedDraftTags}
             />
           </div>
         </section>
       </div>
 
+      {/* Menu flutuante ao segurar / botão direito no card */}
+      <CardContextMenu
+        open={ctxMenu.open}
+        position={ctxMenu.position}
+        cardLabel={ctxMenu.card ? stripSnippet(ctxMenu.card.front) : ""}
+        onClose={() => setCtxMenu({ open: false, card: null, position: null })}
+        onDuplicate={() => {
+          if (ctxMenu.card) void handleDuplicateCard(ctxMenu.card);
+        }}
+        onDelete={() => {
+          if (ctxMenu.card) setDeleteTargetCard(ctxMenu.card);
+        }}
+      />
+
       {/* Modais com @floating-ui/react */}
+      <NoteTypesModal
+        open={noteTypesOpen}
+        onOpenChange={setNoteTypesOpen}
+        noteTypes={customNoteTypes}
+        onAddNoteTypes={(types) => void handleAddNoteTypes(types)}
+        onDeleteNoteType={(id) => void handleDeleteNoteType(id)}
+      />
+
       <HistoryModal
         open={historyOpen}
         onOpenChange={setHistoryOpen}
         history={workspace.history}
+        customNoteTypes={customNoteTypes}
         selectedCardId={selectedCardId}
         onRestore={handleRestoreRevision}
       />
@@ -968,18 +1239,24 @@ export function HomePage() {
       />
 
       <Modal
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
+        open={deleteTargetCard !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetCard(null);
+        }}
         title="Excluir card"
         description="O card será removido da lista atual. Revisões já salvas permanecem no histórico para restauração."
         size="sm"
       >
         <div className="flex flex-col gap-5">
           <p className="m-0 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm text-stone-700">
-            {selectedCard ? stripSnippet(selectedCard.front) : ""}
+            {deleteTargetCard ? stripSnippet(deleteTargetCard.front) : ""}
           </p>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setDeleteOpen(false)} className="btn-secondary">
+            <button
+              type="button"
+              onClick={() => setDeleteTargetCard(null)}
+              className="btn-secondary"
+            >
               Cancelar
             </button>
             <button type="button" onClick={handleConfirmDelete} className="btn-danger">

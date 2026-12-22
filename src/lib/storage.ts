@@ -76,6 +76,7 @@ export function createSeedWorkspace(): WorkspaceData {
     version: 1,
     cards,
     history,
+    noteTypes: [],
     settings: {
       packageName: "anki-package-creator",
       defaultDeck: "Matemática::Álgebra",
