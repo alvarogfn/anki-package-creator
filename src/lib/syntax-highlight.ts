@@ -1,24 +1,24 @@
 import { createHighlighterCore, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
-type AppTheme = "light" | "dark";
-type ShikiThemeName = "github-light" | "github-dark";
+type AppTheme = "dark" | "light";
+type ShikiThemeName = "github-dark" | "github-light";
 
 const SHIKI_THEMES: Record<AppTheme, ShikiThemeName> = {
-  light: "github-light",
   dark: "github-dark",
+  light: "github-light",
 };
 
 const DELIM_COLORS: Record<AppTheme, { mjx: string; typst: string }> = {
-  light: { mjx: "#b45309", typst: "#0f766e" },
   dark: { mjx: "#fbbf24", typst: "#2dd4bf" },
+  light: { mjx: "#b45309", typst: "#0f766e" },
 };
 
 const MATH_OR_TYPST_BLOCK_REGEX =
   /(\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|\$(?!\$)[^$]+?(?<!\$)\$)/g;
 
 let highlighterInstance: HighlighterCore | null = null;
-let highlighterPromise: Promise<HighlighterCore> | null = null;
+let highlighterPromise: null | Promise<HighlighterCore> = null;
 const readyListeners = new Set<() => void>();
 
 export function getActiveAppTheme(): AppTheme {
@@ -34,13 +34,13 @@ export function ensureShikiReady(): Promise<HighlighterCore> {
   if (highlighterPromise) return highlighterPromise;
 
   highlighterPromise = createHighlighterCore({
-    themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
+    engine: createJavaScriptRegexEngine({ forgiving: true }),
     langs: [
       import("shiki/langs/latex.mjs"),
       import("shiki/langs/typst.mjs"),
       import("shiki/langs/css.mjs"),
     ],
-    engine: createJavaScriptRegexEngine({ forgiving: true }),
+    themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
   }).then((hl) => {
     highlighterInstance = hl;
     for (const cb of readyListeners) {
@@ -71,19 +71,19 @@ export function observeThemeChange(callback: () => void): () => void {
   }
   const observer = new MutationObserver(() => callback());
   observer.observe(document.documentElement, {
-    attributes: true,
     attributeFilter: ["class", "data-theme"],
+    attributes: true,
   });
   return () => observer.disconnect();
 }
 
 export interface ShikiColorSpan {
-  start: number;
-  end: number;
-  color: string;
   bg?: "mjx" | "typst";
   bold?: boolean;
+  color: string;
+  end: number;
   italic?: boolean;
+  start: number;
 }
 
 function tokenizeInnerWithShiki(
@@ -106,11 +106,11 @@ function tokenizeInnerWithShiki(
     for (const tok of line) {
       if (tok.content.length > 0 && tok.color) {
         out.push({
-          start: lineOffset,
-          end: lineOffset + tok.content.length,
-          color: tok.color.toLowerCase(),
-          italic: tok.fontStyle ? (tok.fontStyle & 1) !== 0 : false,
           bold: tok.fontStyle ? (tok.fontStyle & 2) !== 0 : false,
+          color: tok.color.toLowerCase(),
+          end: lineOffset + tok.content.length,
+          italic: tok.fontStyle ? (tok.fontStyle & 1) !== 0 : false,
+          start: lineOffset,
         });
       }
       lineOffset += tok.content.length;
@@ -126,16 +126,16 @@ export function tokenizeMathAndTypst(
   text: string,
   appTheme: AppTheme = getActiveAppTheme(),
 ): {
-  spans: ShikiColorSpan[];
   backgrounds: Array<{ start: number; end: number; kind: "mjx" | "typst" }>;
+  spans: ShikiColorSpan[];
 } {
   const spans: ShikiColorSpan[] = [];
-  const backgrounds: Array<{ start: number; end: number; kind: "mjx" | "typst" }> = [];
+  const backgrounds: Array<{ end: number; kind: "mjx" | "typst"; start: number }> = [];
   const shikiTheme = SHIKI_THEMES[appTheme];
   const delimColors = DELIM_COLORS[appTheme];
 
   MATH_OR_TYPST_BLOCK_REGEX.lastIndex = 0;
-  let match: RegExpExecArray | null;
+  let match: null | RegExpExecArray;
 
   while ((match = MATH_OR_TYPST_BLOCK_REGEX.exec(text)) !== null) {
     const full = match[0];
@@ -162,11 +162,11 @@ export function tokenizeMathAndTypst(
     }
 
     const kind = isTypst ? "typst" : "mjx";
-    backgrounds.push({ start, end, kind });
+    backgrounds.push({ end, kind, start });
 
     const dColor = delimColors[kind];
-    spans.push({ start, end: start + delimLen, color: dColor, bold: true });
-    spans.push({ start: end - delimLen, end, color: dColor, bold: true });
+    spans.push({ bold: true, color: dColor, end: start + delimLen, start });
+    spans.push({ bold: true, color: dColor, end, start: end - delimLen });
 
     const inner = full.slice(delimLen, full.length - delimLen);
     if (inner) {
@@ -180,7 +180,7 @@ export function tokenizeMathAndTypst(
     }
   }
 
-  return { spans, backgrounds };
+  return { backgrounds, spans };
 }
 
 function escapeHtml(text: string): string {
@@ -232,7 +232,7 @@ export function renderHighlightedHtml(
  */
 export function highlightStandaloneCode(
   code: string,
-  lang: "latex" | "typst" | "css",
+  lang: "css" | "latex" | "typst",
   appTheme: AppTheme = getActiveAppTheme(),
 ): string {
   const hl = highlighterInstance;
@@ -263,9 +263,9 @@ export function highlightStandaloneCode(
    ============================================================================ */
 
 interface TextSegment {
+  end: number;
   node: Text;
   start: number;
-  end: number;
 }
 
 const editorRangesMap = new Map<HTMLElement, Map<string, Range[]>>();
@@ -314,7 +314,7 @@ function ensureHighlightCssRule(key: string, color: string, bold?: boolean, ital
   styleEl.textContent += `::highlight(${key}) { ${rules.join(" ")} }\n`;
 }
 
-function collectEditorText(root: HTMLElement): { text: string; segments: TextSegment[] } {
+function collectEditorText(root: HTMLElement): { segments: TextSegment[]; text: string } {
   const segments: TextSegment[] = [];
   let text = "";
 
@@ -332,10 +332,10 @@ function collectEditorText(root: HTMLElement): { text: string; segments: TextSeg
 
     const start = text.length;
     text += textNode.data;
-    segments.push({ node: textNode, start, end: text.length });
+    segments.push({ end: text.length, node: textNode, start });
   }
 
-  return { text, segments };
+  return { segments, text };
 }
 
 function findPoint(segments: TextSegment[], offset: number): { node: Text; offset: number } | null {
@@ -382,8 +382,8 @@ export function updateEditorCssHighlights(root: HTMLElement) {
   if (!supportsCssHighlights()) return;
 
   const appTheme = getActiveAppTheme();
-  const { text, segments } = collectEditorText(root);
-  const { spans, backgrounds } = tokenizeMathAndTypst(text, appTheme);
+  const { segments, text } = collectEditorText(root);
+  const { backgrounds, spans } = tokenizeMathAndTypst(text, appTheme);
   const byName = new Map<string, Range[]>();
 
   for (const bg of backgrounds) {

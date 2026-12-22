@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 
 interface PageSeoOptions {
-  title: string;
-  description: string;
   canonicalPath?: string;
+  description: string;
+  title: string;
 }
 
 const SITE_URL = "https://alvarogfn.github.io/anki-package-creator";
@@ -18,7 +18,7 @@ function setMeta(selector: string, attribute: "name" | "property", key: string, 
   tag.setAttribute("content", content);
 }
 
-export function usePageSeo({ title, description, canonicalPath = "/" }: PageSeoOptions) {
+export function usePageSeo({ canonicalPath = "/", description, title }: PageSeoOptions) {
   useEffect(() => {
     const normalizedPath = canonicalPath.startsWith("/") ? canonicalPath : `/${canonicalPath}`;
     const canonicalUrl = normalizedPath === "/" ? `${SITE_URL}/` : `${SITE_URL}${normalizedPath}`;

@@ -15,7 +15,7 @@ import {
 } from "lib/schemas";
 import { hasTypst, renderTypstTokensToSvg } from "lib/typst";
 
-let sqlPromise: Promise<SqlJsStatic> | null = null;
+let sqlPromise: null | Promise<SqlJsStatic> = null;
 
 export function getSql(): Promise<SqlJsStatic> {
   if (!sqlPromise) {
@@ -225,9 +225,9 @@ async function normalizeForAnkiAsync(
   const withTypst =
     enableTypst && hasTypst(withMedia)
       ? await renderTypstTokensToSvg(withMedia, {
-          typstHeader,
           clozeMode: "plain",
           forAnki: true,
+          typstHeader,
         })
       : withMedia;
   return formatAnkiHtml(withTypst);
@@ -259,8 +259,8 @@ export async function exportCardsToApkg(
   customNoteTypes: CustomNoteType[] = [],
   options?: {
     enableTypst?: boolean;
-    typstHeader?: string;
     media?: MediaAsset[];
+    typstHeader?: string;
   },
 ): Promise<void> {
   if (cards.length === 0) {
@@ -289,16 +289,16 @@ export async function exportCardsToApkg(
     if (existing) return existing;
 
     const instance = new Notetype({
-      id: resolveAnkiNotetypeId(def),
-      name: def.name,
-      type: def.kind,
       css: def.css || DEFAULT_CARD_CSS,
       fields: def.fields.map((name) => ({ name })),
+      id: resolveAnkiNotetypeId(def),
+      name: def.name,
       templates: def.templates.map((tpl) => ({
         name: tpl.name,
         questionFormat: tpl.questionFormat,
         answerFormat: tpl.answerFormat,
       })),
+      type: def.kind,
     });
     customTypeInstances.set(def.id, instance);
     return instance;
@@ -341,12 +341,12 @@ export async function exportCardsToApkg(
 
     if (!deck) {
       deck = new Deck({
-        name: deckName,
-        description: `Gerado por Anki Package Creator (${packageName})`,
         config: new DeckConfig({
           name: `${deckName} Config`,
           desiredRetention: 0.9,
         }),
+        description: `Gerado por Anki Package Creator (${packageName})`,
+        name: deckName,
       });
       decksMap.set(deckName, deck);
       pkg.addDeck(deck);
@@ -375,10 +375,10 @@ export async function exportCardsToApkg(
     );
 
     const note = new Note({
-      notetype,
       fields,
-      tags: card.tags,
       guid: card.id,
+      notetype,
+      tags: card.tags,
     });
 
     deck.addNote(note);

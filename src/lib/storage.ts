@@ -5,9 +5,9 @@ import { DEFAULT_TYPST_HEADER, type WorkspaceData, WorkspaceDataSchema } from "l
 const STORAGE_KEY = "workspace_v1";
 
 const store = localforage.createInstance({
+  description: "Persistência local de cards, histórico e configurações do Anki Package Creator",
   name: "anki-package-creator",
   storeName: "workspace",
-  description: "Persistência local de cards, histórico e configurações do Anki Package Creator",
 });
 
 export function createId(): string {
@@ -19,11 +19,10 @@ export function createId(): string {
 
 export function createSeedWorkspace(): WorkspaceData {
   return {
-    version: 1,
     cards: [],
     history: [],
-    noteTypes: [],
     media: [],
+    noteTypes: [],
     settings: {
       packageName: "anki-package-creator",
       defaultDeck: "Geral",
@@ -32,12 +31,13 @@ export function createSeedWorkspace(): WorkspaceData {
       typstHeader: DEFAULT_TYPST_HEADER,
       previewCss: "",
     },
+    version: 1,
   };
 }
 
 function deduplicateWorkspaceNoteTypes(data: WorkspaceData): {
-  data: WorkspaceData;
   changed: boolean;
+  data: WorkspaceData;
 } {
   const seenByAnkiId = new Map<string, string>();
   const seenById = new Set<string>();
@@ -65,7 +65,7 @@ function deduplicateWorkspaceNoteTypes(data: WorkspaceData): {
   }
 
   if (!changed) {
-    return { data, changed: false };
+    return { changed: false, data };
   }
 
   const nextCards =
@@ -77,12 +77,12 @@ function deduplicateWorkspaceNoteTypes(data: WorkspaceData): {
       : data.cards;
 
   return {
+    changed: true,
     data: {
       ...data,
       noteTypes: uniqueTypes,
       cards: nextCards,
     },
-    changed: true,
   };
 }
 

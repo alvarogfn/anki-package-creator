@@ -32,8 +32,8 @@ function ensureTypstInitialized() {
 const TYPST_BLOCK_HTML_REGEX =
   /(?:<p\b[^>]*>\s*\$\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\$\s*<\/p>|\$\$([\s\S]+?)\$\$|<p\b[^>]*>\s*\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\s*<\/p>|\$(?!\$)([^$]+?)(?<!\$)\$)/gi;
 
-export type TypstMode = "doc" | "block-math" | "inline-math";
-export type TypstClozeMode = "question" | "answer" | "plain";
+export type TypstMode = "block-math" | "doc" | "inline-math";
+export type TypstClozeMode = "answer" | "plain" | "question";
 
 export function hasTypst(content: string): boolean {
   TYPST_BLOCK_HTML_REGEX.lastIndex = 0;
@@ -73,9 +73,9 @@ function processClozeInTypst(
   code: string,
   mode: TypstMode,
   clozeMode: TypstClozeMode,
-): { code: string; clozeIndex: string | null } {
+): { clozeIndex: string | null; code: string } {
   CLOZE_REGEX.lastIndex = 0;
-  let firstClozeIndex: string | null = null;
+  let firstClozeIndex: null | string = null;
 
   const processed = code.replace(
     CLOZE_REGEX,
@@ -103,7 +103,7 @@ function processClozeInTypst(
     },
   );
 
-  return { code: processed, clozeIndex: firstClozeIndex };
+  return { clozeIndex: firstClozeIndex, code: processed };
 }
 
 function buildTypstSource(rawCode: string, mode: TypstMode, typstHeader: string): string {
@@ -262,37 +262,37 @@ export async function compileTypstToSvg(
   mode: TypstMode,
   typstHeader: string = DEFAULT_TYPST_HEADER,
   options?: { clozeMode?: TypstClozeMode; forAnki?: boolean },
-): Promise<{ svgHtml: string; clozeIndex: string | null }> {
+): Promise<{ clozeIndex: string | null; svgHtml: string }> {
   const clozeMode = options?.clozeMode ?? "plain";
   const forAnki = options?.forAnki ?? false;
   const rawClean = htmlToTypstSource(code);
-  const { code: cleanCode, clozeIndex } = processClozeInTypst(rawClean, mode, clozeMode);
+  const { clozeIndex, code: cleanCode } = processClozeInTypst(rawClean, mode, clozeMode);
   const headerKey = typstHeader.trim();
   const cacheKey = `${forAnki ? "anki" : "prev"}:${clozeMode}:${mode}:${headerKey.length}:${headerKey}:${cleanCode}`;
   const cached = svgCache.get(cacheKey);
-  if (cached) return { svgHtml: cached, clozeIndex };
+  if (cached) return { clozeIndex, svgHtml: cached };
 
   ensureTypstInitialized();
   const source = buildTypstSource(cleanCode, mode, headerKey);
   const svg = await $typst.svg({ mainContent: source });
   const wrapped = normalizeInlineSvg(svg, mode !== "inline-math", forAnki);
   svgCache.set(cacheKey, wrapped);
-  return { svgHtml: wrapped, clozeIndex };
+  return { clozeIndex, svgHtml: wrapped };
 }
 
 interface TypstMatch {
-  fullMatch: string;
-  start: number;
-  end: number;
   code: string;
+  end: number;
+  fullMatch: string;
   mode: TypstMode;
+  start: number;
 }
 
 function findTypstMatches(content: string): TypstMatch[] {
   const matches: TypstMatch[] = [];
   TYPST_BLOCK_HTML_REGEX.lastIndex = 0;
 
-  let m: RegExpExecArray | null;
+  let m: null | RegExpExecArray;
   while ((m = TYPST_BLOCK_HTML_REGEX.exec(content)) !== null) {
     const fullMatch = m[0];
     const htmlDocBlock = m[1];
@@ -323,11 +323,11 @@ function findTypstMatches(content: string): TypstMatch[] {
     }
 
     matches.push({
-      fullMatch,
-      start: m.index,
-      end: m.index + fullMatch.length,
       code,
+      end: m.index + fullMatch.length,
+      fullMatch,
       mode,
+      start: m.index,
     });
   }
 
@@ -341,7 +341,7 @@ function findTypstMatches(content: string): TypstMatch[] {
  */
 export async function renderTypstTokensToSvg(
   content: string,
-  options?: { typstHeader?: string; clozeMode?: TypstClozeMode; forAnki?: boolean },
+  options?: { clozeMode?: TypstClozeMode; forAnki?: boolean; typstHeader?: string },
 ): Promise<string> {
   const matches = findTypstMatches(content);
   if (matches.length === 0) return content;
@@ -355,7 +355,7 @@ export async function renderTypstTokensToSvg(
   for (const match of matches) {
     result += content.slice(cursor, match.start);
     try {
-      const { svgHtml, clozeIndex } = await compileTypstToSvg(match.code, match.mode, typstHeader, {
+      const { clozeIndex, svgHtml } = await compileTypstToSvg(match.code, match.mode, typstHeader, {
         clozeMode,
         forAnki,
       });

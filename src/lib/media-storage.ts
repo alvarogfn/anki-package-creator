@@ -3,9 +3,9 @@ import localforage from "localforage";
 import { type MediaAsset } from "lib/schemas";
 
 const mediaStore = localforage.createInstance({
+  description: "Armazenamento local de imagens, GIFs e vídeos do Anki Package Creator",
   name: "anki-package-creator",
   storeName: "media",
-  description: "Armazenamento local de imagens, GIFs e vídeos do Anki Package Creator",
 });
 
 const objectUrlCache = new Map<string, string>();
@@ -69,8 +69,8 @@ export async function saveMediaBytes(id: string, bytes: Uint8Array): Promise<voi
   }
 }
 
-export async function loadMediaBytes(id: string): Promise<Uint8Array | null> {
-  const raw = await mediaStore.getItem<Uint8Array | ArrayBuffer>(id);
+export async function loadMediaBytes(id: string): Promise<null | Uint8Array> {
+  const raw = await mediaStore.getItem<ArrayBuffer | Uint8Array>(id);
   if (!raw) return null;
   if (raw instanceof Uint8Array) return raw;
   return new Uint8Array(raw);
@@ -85,7 +85,7 @@ export async function deleteMediaBytes(id: string): Promise<void> {
   await mediaStore.removeItem(id);
 }
 
-export async function getMediaObjectUrl(asset: MediaAsset): Promise<string | null> {
+export async function getMediaObjectUrl(asset: MediaAsset): Promise<null | string> {
   const cached = objectUrlCache.get(asset.id);
   if (cached) return cached;
 
@@ -146,7 +146,7 @@ function buildMediaStyle(defaultStyle: string, rawCustomCss?: string): string {
 export function extractReferencedMediaFilenames(content: string): string[] {
   const found = new Set<string>();
   MEDIA_TOKEN_REGEX.lastIndex = 0;
-  let match: RegExpExecArray | null;
+  let match: null | RegExpExecArray;
   while ((match = MEDIA_TOKEN_REGEX.exec(content)) !== null) {
     const filename = match[1]?.trim();
     if (filename) found.add(filename);
