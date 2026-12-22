@@ -95,7 +95,33 @@ function sanitizeHtmlFragment(html: string): string {
 
         for (const attr of Array.from(el.attributes)) {
           const name = attr.name.toLowerCase();
-          if (name.startsWith("on") || (name !== "class" && name !== "title")) {
+          if (name.startsWith("on")) {
+            el.removeAttribute(attr.name);
+            continue;
+          }
+          if (name === "style") {
+            const safeDecls = attr.value
+              .split(";")
+              .map((part) => part.trim())
+              .filter((part) => {
+                const lower = part.toLowerCase();
+                return (
+                  lower.startsWith("color:") ||
+                  lower.startsWith("background-color:") ||
+                  lower.startsWith("font-weight:") ||
+                  lower.startsWith("font-style:") ||
+                  lower.startsWith("text-decoration:")
+                );
+              })
+              .join("; ");
+            if (safeDecls) {
+              el.setAttribute("style", safeDecls);
+            } else {
+              el.removeAttribute("style");
+            }
+            continue;
+          }
+          if (name !== "class" && name !== "title") {
             el.removeAttribute(attr.name);
           }
         }

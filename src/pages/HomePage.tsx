@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BackupModal } from "../components/BackupModal";
 import { CardContextMenu } from "../components/CardContextMenu";
-import { CardPreview } from "../components/CardPreview";
+import { FieldPreviewBox } from "../components/FieldPreviewBox";
 import { HistoryModal } from "../components/HistoryModal";
 import { LexicalFieldEditor } from "../components/LexicalFieldEditor";
 import { Modal } from "../components/Modal";
@@ -81,7 +81,7 @@ export function HomePage() {
     fieldValues: {},
     tagsInput: "",
   });
-  const [editorMode, setEditorMode] = useState<EditorMode>("code");
+  const [editorMode, setEditorMode] = useState<EditorMode>("lexical");
   const [searchQuery, setSearchQuery] = useState("");
   const [isDirty, setIsDirty] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -102,6 +102,9 @@ export function HomePage() {
   const longPressTimerRef = useRef<number | null>(null);
   const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
   const suppressClickRef = useRef(false);
+
+  const frontTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const backTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -352,6 +355,49 @@ export function HomePage() {
       "Alterações salvas no histórico.",
     );
   }
+
+  useEffect(() => {
+    if (!workspace || !selectedCard || !isDirty) {
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      const now = new Date().toISOString();
+      const normalizedDeck = draft.deck.trim() || workspace.settings.defaultDeck || "Geral";
+      const tags = parseTags(draft.tagsInput);
+      const fieldValues = activeCustomNoteType ? { ...draft.fieldValues } : undefined;
+
+      const updated: StudyCard = {
+        ...selectedCard,
+        deck: normalizedDeck,
+        noteType: draft.noteType,
+        front: draft.front,
+        back: draft.back,
+        fieldValues,
+        tags,
+        updatedAt: now,
+      };
+
+      const nextWorkspace: WorkspaceData = {
+        ...workspace,
+        cards: workspace.cards.map((card) => (card.id === updated.id ? updated : card)),
+        settings: { ...workspace.settings, defaultDeck: normalizedDeck },
+      };
+
+      setWorkspace(nextWorkspace);
+      setIsDirty(false);
+      try {
+        await saveWorkspace(nextWorkspace);
+      } catch (err) {
+        setToast({
+          type: "error",
+          message: err instanceof Error ? err.message : "Erro ao salvar automaticamente.",
+        });
+      }
+    }, 700);
+
+    return () => window.clearTimeout(timer);
+  }, [activeCustomNoteType, draft, isDirty, selectedCard, workspace]);
 
   async function handleDuplicateCard(source?: StudyCard) {
     if (!workspace) return;
@@ -651,12 +697,34 @@ export function HomePage() {
     setWorkspace(empty);
   }
 
-  function insertCodeSnippet(field: "front" | "back", snippet: string) {
+  function wrapCodeDelimiter(field: "front" | "back", prefix: string, suffix: string) {
+    const textarea = field === "front" ? frontTextareaRef.current : backTextareaRef.current;
+    if (!textarea) {
+      setDraft((prev) => ({
+        ...prev,
+        [field]: `${prev[field]}${prefix}${suffix}`,
+      }));
+      setIsDirty(true);
+      return;
+    }
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const current = draft[field];
+    const selected = current.slice(start, end);
+    const nextValue = `${current.slice(0, start)}${prefix}${selected}${suffix}${current.slice(end)}`;
+    const nextCursorPos = start + prefix.length + selected.length;
+
     setDraft((prev) => ({
       ...prev,
-      [field]: prev[field] ? `${prev[field]}${snippet}` : snippet,
+      [field]: nextValue,
     }));
     setIsDirty(true);
+
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(nextCursorPos, nextCursorPos);
+    });
   }
 
   function handleCardPointerDown(event: React.PointerEvent<HTMLButtonElement>, card: StudyCard) {
@@ -705,12 +773,13 @@ export function HomePage() {
   }
 
   const parsedDraftTags = parseTags(draft.tagsInput);
+  const isClozeCard = draft.noteType === "cloze" || activeCustomNoteType?.kind === "cloze";
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">Editor de pacotes Anki com MathJax</h1>
 
-      {/* Barra de ferramentas superior */}
+      {/* Barra de ferramentas superior (linha única) */}
       <section
         aria-label="Barra de ferramentas do pacote"
         className="flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap rounded-2xl border border-stone-200 bg-white px-3 py-2.5 shadow-xs"
@@ -723,15 +792,6 @@ export function HomePage() {
             className="btn-secondary px-3 py-1.5 text-xs"
           >
             + Novo card
-          </button>
-
-          <button
-            id="btn-save-card"
-            type="button"
-            onClick={handleSaveCard}
-            className="btn-primary px-3 py-1.5 text-xs"
-          >
-            Salvar
           </button>
 
           <button
@@ -753,15 +813,6 @@ export function HomePage() {
           >
             Excluir
           </button>
-
-          <span
-            className={[
-              "rounded-md px-2 py-1 text-[11px] font-medium",
-              isDirty ? "bg-amber-50 text-amber-800" : "bg-stone-100 text-stone-600",
-            ].join(" ")}
-          >
-            {isDirty ? "Não salvo" : "Salvo"}
-          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -818,8 +869,8 @@ export function HomePage() {
         </div>
       ) : null}
 
-      {/* Grid principal: sidebar sticky + editor lado a lado + preview sticky */}
-      <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+      {/* Grid principal: sidebar sticky + editor ocupando largura total com preview abaixo de cada campo */}
+      <div className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
         {/* Lista sticky de cards à esquerda */}
         <aside
           aria-label="Lista de cards criados"
@@ -931,94 +982,91 @@ export function HomePage() {
           </ul>
         </aside>
 
-        {/* Área lado a lado: Editor à esquerda + Preview sticky à direita (já em md+) */}
-        <section className="grid min-w-0 items-start gap-4 md:grid-cols-2">
-          {/* Coluna do Editor */}
-          <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
-                Editor do card
-              </h2>
-              <div
-                role="tablist"
-                aria-label="Modo de edição"
-                className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5"
+        {/* Editor ocupando toda a largura restante, com preview imediatamente abaixo de cada campo */}
+        <section className="flex min-w-0 flex-col gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-stone-500">
+              Editor do card
+            </h2>
+            <div
+              role="tablist"
+              aria-label="Modo de edição"
+              className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5"
+            >
+              <button
+                id="editor-mode-lexical"
+                type="button"
+                role="tab"
+                aria-selected={editorMode === "lexical"}
+                onClick={() => setEditorMode("lexical")}
+                className={[
+                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  editorMode === "lexical"
+                    ? "bg-white text-stone-900 shadow-xs"
+                    : "text-stone-600 hover:text-stone-900",
+                ].join(" ")}
               >
-                <button
-                  id="editor-mode-code"
-                  type="button"
-                  role="tab"
-                  aria-selected={editorMode === "code"}
-                  onClick={() => setEditorMode("code")}
-                  className={[
-                    "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                    editorMode === "code"
-                      ? "bg-white text-stone-900 shadow-xs"
-                      : "text-stone-600 hover:text-stone-900",
-                  ].join(" ")}
-                >
-                  Código
-                </button>
-                <button
-                  id="editor-mode-lexical"
-                  type="button"
-                  role="tab"
-                  aria-selected={editorMode === "lexical"}
-                  onClick={() => setEditorMode("lexical")}
-                  className={[
-                    "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                    editorMode === "lexical"
-                      ? "bg-white text-stone-900 shadow-xs"
-                      : "text-stone-600 hover:text-stone-900",
-                  ].join(" ")}
-                >
-                  Lexical
-                </button>
-              </div>
+                Lexical
+              </button>
+              <button
+                id="editor-mode-code"
+                type="button"
+                role="tab"
+                aria-selected={editorMode === "code"}
+                onClick={() => setEditorMode("code")}
+                className={[
+                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  editorMode === "code"
+                    ? "bg-white text-stone-900 shadow-xs"
+                    : "text-stone-600 hover:text-stone-900",
+                ].join(" ")}
+              >
+                Código
+              </button>
             </div>
+          </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-stone-600">Baralho</span>
-                <input
-                  id="field-deck"
-                  type="text"
-                  value={draft.deck}
-                  onChange={(event) => updateDraft("deck", event.target.value)}
-                  placeholder="Ex: Matemática::Álgebra"
-                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
-                />
-              </label>
+          <div className="grid gap-3 md:grid-cols-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-stone-600">Baralho</span>
+              <input
+                id="field-deck"
+                type="text"
+                value={draft.deck}
+                onChange={(event) => updateDraft("deck", event.target.value)}
+                placeholder="Ex: Matemática::Álgebra"
+                className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+              />
+            </label>
 
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-stone-600">Tipo de nota</span>
-                <select
-                  id="field-note-type"
-                  value={draft.noteType}
-                  onChange={(event) => handleNoteTypeChange(event.target.value)}
-                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
-                >
-                  <optgroup label="Nativos">
-                    <option value="basic">Básico</option>
-                    <option value="basic_reversed">Básico + Invertido</option>
-                    <option value="cloze">Omissão (Cloze)</option>
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-stone-600">Tipo de nota</span>
+              <select
+                id="field-note-type"
+                value={draft.noteType}
+                onChange={(event) => handleNoteTypeChange(event.target.value)}
+                className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+              >
+                <optgroup label="Nativos">
+                  <option value="basic">Básico</option>
+                  <option value="basic_reversed">Básico + Invertido</option>
+                  <option value="cloze">Omissão (Cloze)</option>
+                </optgroup>
+                {customNoteTypes.length > 0 ? (
+                  <optgroup label="Personalizados / Importados">
+                    {customNoteTypes.map((nt) => (
+                      <option key={nt.id} value={nt.id}>
+                        {nt.name}
+                      </option>
+                    ))}
                   </optgroup>
-                  {customNoteTypes.length > 0 ? (
-                    <optgroup label="Personalizados / Importados">
-                      {customNoteTypes.map((nt) => (
-                        <option key={nt.id} value={nt.id}>
-                          {nt.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null}
-                </select>
-              </label>
-            </div>
+                ) : null}
+              </select>
+            </label>
 
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-stone-600">
-                Tags <span className="text-stone-400">(separadas por vírgula)</span>
+                Tags <span className="text-stone-400">(vírgula)</span>
               </span>
               <input
                 id="field-tags"
@@ -1029,156 +1077,202 @@ export function HomePage() {
                 className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
               />
             </label>
+          </div>
 
-            {activeCustomNoteType ? (
-              <div className="flex flex-col gap-4">
-                {activeCustomNoteType.fields.map((fieldName, idx) => {
-                  const val =
-                    draft.fieldValues[fieldName] ??
-                    (idx === 0 ? draft.front : idx === 1 ? draft.back : "");
-                  return editorMode === "code" ? (
-                    <label key={fieldName} className="flex flex-col gap-1.5">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                        {fieldName}
-                      </span>
-                      <textarea
+          {activeCustomNoteType ? (
+            <div className="flex flex-col gap-6">
+              {activeCustomNoteType.fields.map((fieldName, idx) => {
+                const val =
+                  draft.fieldValues[fieldName] ??
+                  (idx === 0 ? draft.front : idx === 1 ? draft.back : "");
+                return (
+                  <div key={fieldName} className="flex flex-col gap-2.5">
+                    {editorMode === "lexical" ? (
+                      <LexicalFieldEditor
+                        id={`custom-field-${idx}`}
+                        label={fieldName}
                         value={val}
-                        onChange={(e) => updateCustomField(fieldName, e.target.value, idx)}
-                        rows={idx === 0 ? 4 : 3}
-                        placeholder={`Conteúdo para ${fieldName} (suporta HTML e MathJax)`}
-                        className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                        placeholder={`Digite o conteúdo para ${fieldName}…`}
+                        onChange={(html) => updateCustomField(fieldName, html, idx)}
                       />
-                    </label>
-                  ) : (
-                    <LexicalFieldEditor
-                      key={fieldName}
-                      id={`custom-field-${idx}`}
+                    ) : (
+                      <label className="flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                          {fieldName}
+                        </span>
+                        <textarea
+                          value={val}
+                          onChange={(e) => updateCustomField(fieldName, e.target.value, idx)}
+                          rows={idx === 0 ? 4 : 3}
+                          placeholder={`Conteúdo para ${fieldName} (suporta HTML e MathJax)`}
+                          className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                        />
+                      </label>
+                    )}
+                    <FieldPreviewBox
                       label={fieldName}
-                      value={val}
-                      placeholder={`Digite o conteúdo para ${fieldName}…`}
-                      onChange={(html) => updateCustomField(fieldName, html, idx)}
+                      content={val}
+                      isCloze={isClozeCard && idx === 0}
                     />
-                  );
-                })}
-              </div>
-            ) : editorMode === "code" ? (
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor="field-front-code"
-                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
-                    >
-                      {draft.noteType === "cloze"
-                        ? "Texto (use {{c1::...}})"
-                        : "Frente (HTML / LaTeX)"}
-                    </label>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => insertCodeSnippet("front", " \\(a^2 + b^2 = c^2\\)")}
-                        className="toolbar-chip font-mono text-[11px]"
-                      >
-                        {"\\(…\\)"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertCodeSnippet("front", "\n\\[f(x) = x^2\\]")}
-                        className="toolbar-chip font-mono text-[11px]"
-                      >
-                        {"\\[…\\]"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertCodeSnippet("front", " {{c1::omissão}}")}
-                        className="toolbar-chip font-mono text-[11px]"
-                      >
-                        Cloze
-                      </button>
-                    </div>
                   </div>
-                  <textarea
-                    id="field-front-code"
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-6">
+              {/* Campo Frente + Preview imediatamente abaixo */}
+              <div className="flex flex-col gap-2.5">
+                {editorMode === "lexical" ? (
+                  <LexicalFieldEditor
+                    id="field-front-lexical"
+                    label={isClozeCard ? "Texto (use {{c1::...}})" : "Frente"}
                     value={draft.front}
-                    onChange={(event) => updateDraft("front", event.target.value)}
-                    rows={5}
-                    placeholder="Escreva a pergunta em HTML ou LaTeX: \(ax^2 + bx + c = 0\)"
-                    className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                    placeholder="Digite a pergunta ou clique em \(\) / \[\] para inserir MathJax…"
+                    onChange={(html) => updateDraft("front", html)}
                   />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor="field-back-code"
-                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
-                    >
-                      {draft.noteType === "cloze" ? "Extra (HTML / LaTeX)" : "Verso (HTML / LaTeX)"}
-                    </label>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => insertCodeSnippet("back", " \\(\\Delta = b^2 - 4ac\\)")}
-                        className="toolbar-chip font-mono text-[11px]"
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="field-front-code"
+                        className="text-xs font-semibold uppercase tracking-wide text-stone-500"
                       >
-                        {"\\(…\\)"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          insertCodeSnippet(
-                            "back",
-                            "\n\\[x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\\]",
-                          )
-                        }
-                        className="toolbar-chip font-mono text-[11px]"
-                      >
-                        {"\\[…\\]"}
-                      </button>
+                        {isClozeCard ? "Texto (use {{c1::...}})" : "Frente (HTML / LaTeX)"}
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          title="Inserir bloco inline MathJax e posicionar o cursor dentro"
+                          onClick={() => wrapCodeDelimiter("front", "\\(", "\\)")}
+                          className="toolbar-chip font-mono text-[11px]"
+                        >
+                          {"\\(\\)"}
+                        </button>
+                        <button
+                          type="button"
+                          title="Inserir bloco display MathJax e posicionar o cursor dentro"
+                          onClick={() => wrapCodeDelimiter("front", "\\[", "\\]")}
+                          className="toolbar-chip font-mono text-[11px]"
+                        >
+                          {"\\[\\]"}
+                        </button>
+                        <button
+                          type="button"
+                          title="Inserir omissão Cloze e posicionar o cursor dentro"
+                          onClick={() => wrapCodeDelimiter("front", "{{c1::", "}}")}
+                          className="toolbar-chip font-mono text-[11px]"
+                        >
+                          Cloze
+                        </button>
+                      </div>
                     </div>
+                    <textarea
+                      ref={frontTextareaRef}
+                      id="field-front-code"
+                      value={draft.front}
+                      onChange={(event) => updateDraft("front", event.target.value)}
+                      rows={4}
+                      placeholder="Escreva a pergunta em HTML ou LaTeX: \(ax^2 + bx + c = 0\)"
+                      className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                    />
                   </div>
-                  <textarea
-                    id="field-back-code"
-                    value={draft.back}
-                    onChange={(event) => updateDraft("back", event.target.value)}
-                    rows={6}
-                    placeholder="Escreva a resposta, explicação ou fórmulas em bloco $$...$$"
-                    className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-4">
-                <LexicalFieldEditor
-                  id="field-front-lexical"
-                  label={draft.noteType === "cloze" ? "Texto (use {{c1::...}})" : "Frente"}
-                  value={draft.front}
-                  placeholder="Digite a pergunta ou insira fórmulas MathJax…"
-                  onChange={(html) => updateDraft("front", html)}
-                />
-                <LexicalFieldEditor
-                  id="field-back-lexical"
-                  label={draft.noteType === "cloze" ? "Extra" : "Verso"}
-                  value={draft.back}
-                  placeholder="Digite a resposta ou insira fórmulas MathJax…"
-                  onChange={(html) => updateDraft("back", html)}
-                />
-              </div>
-            )}
-          </div>
+                )}
 
-          {/* Coluna do Preview (sticky ao lado do editor) */}
-          <div className="min-w-0">
-            <CardPreview
-              deck={draft.deck}
-              noteType={draft.noteType}
-              customNoteTypes={customNoteTypes}
-              front={draft.front}
-              back={draft.back}
-              fieldValues={draft.fieldValues}
-              tags={parsedDraftTags}
-            />
-          </div>
+                <FieldPreviewBox
+                  label={isClozeCard ? "Cloze" : "Frente"}
+                  content={draft.front}
+                  isCloze={isClozeCard}
+                />
+              </div>
+
+              {/* Campo Verso + Preview imediatamente abaixo */}
+              <div className="flex flex-col gap-2.5">
+                {editorMode === "lexical" ? (
+                  <LexicalFieldEditor
+                    id="field-back-lexical"
+                    label={isClozeCard ? "Extra" : "Verso"}
+                    value={draft.back}
+                    placeholder="Digite a resposta ou clique em \(\) / \[\] para inserir MathJax…"
+                    onChange={(html) => updateDraft("back", html)}
+                  />
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="field-back-code"
+                        className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                      >
+                        {isClozeCard ? "Extra (HTML / LaTeX)" : "Verso (HTML / LaTeX)"}
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          title="Inserir bloco inline MathJax e posicionar o cursor dentro"
+                          onClick={() => wrapCodeDelimiter("back", "\\(", "\\)")}
+                          className="toolbar-chip font-mono text-[11px]"
+                        >
+                          {"\\(\\)"}
+                        </button>
+                        <button
+                          type="button"
+                          title="Inserir bloco display MathJax e posicionar o cursor dentro"
+                          onClick={() => wrapCodeDelimiter("back", "\\[", "\\]")}
+                          className="toolbar-chip font-mono text-[11px]"
+                        >
+                          {"\\[\\]"}
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      ref={backTextareaRef}
+                      id="field-back-code"
+                      value={draft.back}
+                      onChange={(event) => updateDraft("back", event.target.value)}
+                      rows={5}
+                      placeholder="Escreva a resposta, explicação ou fórmulas em bloco $$...$$"
+                      className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                    />
+                  </div>
+                )}
+
+                <FieldPreviewBox label={isClozeCard ? "Extra" : "Verso"} content={draft.back} />
+              </div>
+            </div>
+          )}
+
+          {parsedDraftTags.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 border-t border-stone-100 pt-3">
+              {parsedDraftTags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-[11px] text-stone-600"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {/* Footer do card do editor */}
+          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
+            <span
+              className={[
+                "rounded-md px-2.5 py-1 text-xs font-medium",
+                isDirty ? "bg-amber-50 text-amber-800" : "bg-stone-100 text-stone-600",
+              ].join(" ")}
+            >
+              {isDirty ? "Salvando automaticamente…" : "Salvo automaticamente no IndexedDB"}
+            </span>
+
+            <button
+              id="btn-save-card"
+              type="button"
+              onClick={handleSaveCard}
+              className="btn-primary px-4 py-2 text-xs"
+            >
+              Salvar revisão no histórico
+            </button>
+          </footer>
         </section>
       </div>
 

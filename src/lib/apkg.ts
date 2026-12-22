@@ -48,11 +48,74 @@ function slugifyFilename(name: string): string {
   return cleaned || "anki-package";
 }
 
-function normalizeForAnki(content: string): string {
-  if (content.includes("<p") || content.includes("<div") || content.includes("<br")) {
-    return content;
+const CLASS_TO_INLINE_STYLE: Record<string, string> = {
+  "font-semibold": "font-weight: 600",
+  "font-bold": "font-weight: 700",
+  italic: "font-style: italic",
+  underline: "text-decoration: underline",
+  "line-through": "text-decoration: line-through",
+  "font-mono": 'font-family: "JetBrains Mono", ui-monospace, monospace',
+  rounded: "border-radius: 4px",
+  "bg-stone-100": "background-color: #f5f5f4",
+  "px-1": "padding-left: 4px; padding-right: 4px",
+  "py-0.5": "padding-top: 2px; padding-bottom: 2px",
+  "text-[0.9em]": "font-size: 0.9em",
+  "text-stone-800": "color: #292524",
+  "text-stone-500": "color: #78716c",
+  "text-sm": "font-size: 0.875em",
+  "m-0": "margin: 0",
+  "mb-1.5": "margin-bottom: 0.45em",
+  "mt-3": "margin-top: 0.75em",
+};
+
+function convertClassesToInlineStyles(html: string): string {
+  if (typeof DOMParser === "undefined") {
+    return html.replace(/\sclass="[^"]*"/g, "");
   }
-  return content.replace(/\n/g, "<br>");
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+
+  for (const el of Array.from(doc.body.querySelectorAll("[class]"))) {
+    const classes = (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+    const extraStyles: string[] = [];
+
+    for (const cls of classes) {
+      const mapped = CLASS_TO_INLINE_STYLE[cls];
+      if (mapped) {
+        extraStyles.push(mapped);
+      }
+    }
+
+    el.removeAttribute("class");
+
+    const existingStyle = (el.getAttribute("style") ?? "").trim().replace(/;+$/, "");
+    const combined = [existingStyle, ...extraStyles].filter(Boolean).join("; ");
+    if (combined) {
+      el.setAttribute("style", `${combined};`);
+    }
+  }
+
+  // Ensure semantic formatting tags carry crisp inline defaults inside Anki
+  for (const codeEl of Array.from(doc.body.querySelectorAll("code"))) {
+    const existing = (codeEl.getAttribute("style") ?? "").trim().replace(/;+$/, "");
+    if (!existing) {
+      codeEl.setAttribute(
+        "style",
+        'font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.9em; background-color: #f5f5f4; color: #292524; padding: 2px 5px; border-radius: 4px;',
+      );
+    }
+  }
+
+  return doc.body.innerHTML;
+}
+
+function normalizeForAnki(content: string): string {
+  const withBreaks =
+    content.includes("<p") || content.includes("<div") || content.includes("<br")
+      ? content
+      : content.replace(/\n/g, "<br>");
+  return convertClassesToInlineStyles(withBreaks);
 }
 
 export async function exportCardsToApkg(

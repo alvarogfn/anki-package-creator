@@ -6,6 +6,7 @@ import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
+import { $patchStyleText } from "@lexical/selection";
 import {
   $createTextNode,
   $getRoot,
@@ -16,7 +17,7 @@ import {
   type EditorState,
   type TextFormatType,
 } from "lexical";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface LexicalFieldEditorProps {
   id: string;
@@ -25,6 +26,15 @@ interface LexicalFieldEditorProps {
   placeholder: string;
   onChange: (html: string) => void;
 }
+
+const COLOR_SWATCHES = [
+  "#1c1917", // stone-900
+  "#dc2626", // red-600
+  "#d97706", // amber-600
+  "#059669", // emerald-600
+  "#2563eb", // blue-600
+  "#7c3aed", // violet-600
+] as const;
 
 function SyncExternalValuePlugin({
   value,
@@ -68,19 +78,46 @@ function SyncExternalValuePlugin({
 
 function LexicalToolbar() {
   const [editor] = useLexicalComposerContext();
+  const [activeColor, setActiveColor] = useState("#dc2626");
 
   function format(type: TextFormatType) {
     editor.dispatchCommand(FORMAT_TEXT_COMMAND, type);
     editor.focus();
   }
 
-  function insertSnippet(snippet: string) {
+  function applyColor(color: string | null) {
     editor.update(() => {
       const selection = $getSelection();
       if ($isRangeSelection(selection)) {
-        selection.insertText(snippet);
+        $patchStyleText(selection, { color });
+      }
+    });
+    if (color) setActiveColor(color);
+    editor.focus();
+  }
+
+  function wrapWithDelimiters(prefix: string, suffix: string) {
+    editor.update(() => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) {
+        const selectedText = selection.getTextContent();
+        const textToInsert = `${prefix}${selectedText}${suffix}`;
+        selection.insertText(textToInsert);
+
+        // Move caret immediately inside the delimiters when nothing was selected
+        if (!selectedText) {
+          const updatedSelection = $getSelection();
+          if ($isRangeSelection(updatedSelection) && updatedSelection.isCollapsed()) {
+            const point = updatedSelection.anchor;
+            const nextOffset = Math.max(0, point.offset - suffix.length);
+            updatedSelection.anchor.set(point.key, nextOffset, point.type);
+            updatedSelection.focus.set(point.key, nextOffset, point.type);
+          }
+        }
       } else {
-        $getRoot().append($createTextNode(snippet));
+        const node = $createTextNode(`${prefix}${suffix}`);
+        $getRoot().append(node);
+        node.select(prefix.length, prefix.length);
       }
     });
     editor.focus();
@@ -106,33 +143,87 @@ function LexicalToolbar() {
       </button>
       <button
         type="button"
+        title="Sublinhado"
+        onClick={() => format("underline")}
+        className="toolbar-chip underline"
+      >
+        U
+      </button>
+      <button
+        type="button"
         title="Código inline"
         onClick={() => format("code")}
         className="toolbar-chip font-mono"
       >
         {"</>"}
       </button>
+
       <span className="mx-1 h-4 w-px bg-stone-300" aria-hidden="true" />
+
+      {/* Seletor de cor */}
+      <div className="flex items-center gap-1" role="group" aria-label="Cor do texto">
+        <label
+          title="Escolher cor personalizada"
+          className="toolbar-chip relative flex items-center gap-1 overflow-hidden px-1.5"
+        >
+          <span className="text-[11px] font-semibold">A</span>
+          <span
+            className="h-2.5 w-2.5 rounded-sm border border-stone-300"
+            style={{ backgroundColor: activeColor }}
+          />
+          <input
+            type="color"
+            value={activeColor}
+            onChange={(e) => applyColor(e.target.value)}
+            aria-label="Seletor de cor do texto"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </label>
+
+        {COLOR_SWATCHES.map((swatch) => (
+          <button
+            key={swatch}
+            type="button"
+            title={`Cor ${swatch}`}
+            aria-label={`Aplicar cor ${swatch}`}
+            onClick={() => applyColor(swatch)}
+            className="h-4 w-4 cursor-pointer rounded-full border border-stone-300 transition-transform hover:scale-110"
+            style={{ backgroundColor: swatch }}
+          />
+        ))}
+
+        <button
+          type="button"
+          title="Remover cor do texto"
+          onClick={() => applyColor(null)}
+          className="toolbar-chip px-1.5 text-[11px] text-stone-500"
+        >
+          Limpar cor
+        </button>
+      </div>
+
+      <span className="mx-1 h-4 w-px bg-stone-300" aria-hidden="true" />
+
       <button
         type="button"
-        title="Inserir fórmula inline MathJax"
-        onClick={() => insertSnippet("\\(x^2 + y^2 = r^2\\)")}
+        title="Inserir bloco inline MathJax e posicionar o cursor dentro"
+        onClick={() => wrapWithDelimiters("\\(", "\\)")}
         className="toolbar-chip font-mono text-xs"
       >
-        {"\\(…\\)"}
+        {"\\(\\)"}
       </button>
       <button
         type="button"
-        title="Inserir fórmula em bloco MathJax"
-        onClick={() => insertSnippet("\\[\\int_0^1 x\\,dx = \\frac{1}{2}\\]")}
+        title="Inserir bloco display MathJax e posicionar o cursor dentro"
+        onClick={() => wrapWithDelimiters("\\[", "\\]")}
         className="toolbar-chip font-mono text-xs"
       >
-        {"\\[…\\]"}
+        {"\\[\\]"}
       </button>
       <button
         type="button"
-        title="Inserir omissão Cloze"
-        onClick={() => insertSnippet("{{c1::texto}}")}
+        title="Inserir omissão Cloze e posicionar o cursor dentro"
+        onClick={() => wrapWithDelimiters("{{c1::", "}}")}
         className="toolbar-chip font-mono text-xs"
       >
         Cloze
@@ -160,6 +251,7 @@ export function LexicalFieldEditor({
       text: {
         bold: "font-semibold",
         italic: "italic",
+        underline: "underline",
         code: "rounded bg-stone-100 px-1 py-0.5 font-mono text-[0.9em] text-stone-800",
       },
     },
@@ -189,10 +281,10 @@ export function LexicalFieldEditor({
       <div className="overflow-hidden rounded-xl border border-stone-200 bg-white transition-colors focus-within:border-stone-400">
         <LexicalComposer initialConfig={initialConfig}>
           <LexicalToolbar />
-          <div className="relative min-h-32 px-3.5 py-3 text-sm leading-relaxed text-stone-900">
+          <div className="relative min-h-28 px-3.5 py-3 text-sm leading-relaxed text-stone-900">
             <RichTextPlugin
               contentEditable={
-                <ContentEditable id={id} className="min-h-24 outline-none" aria-label={label} />
+                <ContentEditable id={id} className="min-h-20 outline-none" aria-label={label} />
               }
               placeholder={
                 <div className="pointer-events-none absolute top-3 left-3.5 text-sm text-stone-400">

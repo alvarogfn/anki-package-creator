@@ -37,7 +37,7 @@ export function NoteTypesModal({
   const [fieldsInput, setFieldsInput] = useState("Frente, Verso, Extra");
   const [questionFormat, setQuestionFormat] = useState("{{Frente}}");
   const [answerFormat, setAnswerFormat] = useState(
-    '{{FrontSide}}\n<hr id="answer">\n{{Verso}}\n{{#Extra}}<div class="mt-3 text-sm text-stone-500">{{Extra}}</div>{{/Extra}}',
+    '{{FrontSide}}\n<hr id="answer">\n{{Verso}}\n{{#Extra}}<div style="margin-top: 12px; font-size: 0.875em; color: #78716c;">{{Extra}}</div>{{/Extra}}',
   );
   const [css, setCss] = useState("");
 
@@ -52,7 +52,7 @@ export function NoteTypesModal({
     setFieldsInput("Frente, Verso, Extra");
     setQuestionFormat("{{Frente}}");
     setAnswerFormat(
-      '{{FrontSide}}\n<hr id="answer">\n{{Verso}}\n{{#Extra}}<div class="mt-3 text-sm text-stone-500">{{Extra}}</div>{{/Extra}}',
+      '{{FrontSide}}\n<hr id="answer">\n{{Verso}}\n{{#Extra}}<div style="margin-top: 12px; font-size: 0.875em; color: #78716c;">{{Extra}}</div>{{/Extra}}',
     );
     setCss("");
   }
