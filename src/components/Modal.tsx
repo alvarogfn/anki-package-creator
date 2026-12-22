@@ -88,7 +88,7 @@ export function Modal({
               </button>
             </header>
 
-            <div className="overflow-y-auto px-6 py-5">{children}</div>
+            <div className="overflow-y-auto overflow-x-hidden px-6 py-5">{children}</div>
           </div>
         </FloatingFocusManager>
       </FloatingOverlay>

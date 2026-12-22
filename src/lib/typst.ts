@@ -21,21 +21,47 @@ function ensureTypstInitialized() {
 }
 
 /**
- * Matches Typst notation:
- * - Block (`$$ ... $$`, multiline or whitespace-padded): compiled as a FULL Typst document using `typstHeader`.
- * - Inline (`$$...$$` compact or `$...$` single dollar): compiled as inline Typst math (or markup if starting with `#`).
+ * Matches Typst notation across plain text OR Lexical HTML paragraphs (`<p>$$</p><p>...</p><p>$$</p>`):
+ * - Block: `$$ ... $$` spanning multiple lines/paragraphs or padded with whitespace/HTML breaks
+ * - Inline: `$$...$$` (compact) or `$...$` (single dollar)
  */
-const TYPST_TOKEN_REGEX =
-  /(\$\$\s*\n[\s\S]+?\n\s*\$\$|\$\$\s+[\s\S]+?\s+\$\$|\$\$[^\n$]+?\$\$|\$(?!\s)[^$\n]+?(?<!\s)\$)/g;
+const TYPST_BLOCK_HTML_REGEX =
+  /(?:<p\b[^>]*>\s*\$\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\$\s*<\/p>|\$\$([\s\S]+?)\$\$|\$(?!\s)([^$\n<]+?)(?<!\s)\$)/gi;
 
 export function hasTypst(content: string): boolean {
-  TYPST_TOKEN_REGEX.lastIndex = 0;
-  return TYPST_TOKEN_REGEX.test(content);
+  TYPST_BLOCK_HTML_REGEX.lastIndex = 0;
+  return TYPST_BLOCK_HTML_REGEX.test(content);
+}
+
+/**
+ * Converts Lexical HTML fragments inside a Typst block back to clean plain Typst source code.
+ */
+function htmlToTypstSource(raw: string): string {
+  // Replace block boundaries and line breaks with newlines before stripping tags
+  const withNewlines = raw
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>\s*<p\b[^>]*>/gi, "\n")
+    .replace(/<\/div>\s*<div\b[^>]*>/gi, "\n")
+    .replace(/<\/?(?:p|div|span|b|strong|i|em|u|s|code|pre)\b[^>]*>/gi, "");
+
+  if (typeof DOMParser !== "undefined") {
+    const doc = new DOMParser().parseFromString(`<pre>${withNewlines}</pre>`, "text/html");
+    return (doc.body.textContent ?? withNewlines).replace(/\u00a0/g, " ").trim();
+  }
+
+  return withNewlines
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\u00a0/g, " ")
+    .trim();
 }
 
 function buildTypstSource(rawCode: string, isDocumentBlock: boolean, typstHeader: string): string {
   const header = typstHeader.trim() || DEFAULT_TYPST_HEADER;
-  const code = rawCode.trim();
+  const code = htmlToTypstSource(rawCode);
 
   if (isDocumentBlock) {
     // Full Typst document: user writes any Typst markup, lilaq/cetz/cetz-plot code, math, etc.
@@ -64,13 +90,14 @@ export async function compileTypstToSvg(
   isDocumentBlock: boolean,
   typstHeader: string = DEFAULT_TYPST_HEADER,
 ): Promise<string> {
+  const cleanCode = htmlToTypstSource(code);
   const headerKey = typstHeader.trim();
-  const cacheKey = `${isDocumentBlock ? "doc" : "inline"}:${headerKey.length}:${headerKey}:${code.trim()}`;
+  const cacheKey = `${isDocumentBlock ? "doc" : "inline"}:${headerKey.length}:${headerKey}:${cleanCode}`;
   const cached = svgCache.get(cacheKey);
   if (cached) return cached;
 
   ensureTypstInitialized();
-  const source = buildTypstSource(code, isDocumentBlock, headerKey);
+  const source = buildTypstSource(cleanCode, isDocumentBlock, headerKey);
   const svg = await $typst.svg({ mainContent: source });
   const wrapped = normalizeInlineSvg(svg, isDocumentBlock);
   svgCache.set(cacheKey, wrapped);
@@ -87,21 +114,30 @@ interface TypstMatch {
 
 function findTypstMatches(content: string): TypstMatch[] {
   const matches: TypstMatch[] = [];
-  TYPST_TOKEN_REGEX.lastIndex = 0;
+  TYPST_BLOCK_HTML_REGEX.lastIndex = 0;
 
   let m: RegExpExecArray | null;
-  while ((m = TYPST_TOKEN_REGEX.exec(content)) !== null) {
+  while ((m = TYPST_BLOCK_HTML_REGEX.exec(content)) !== null) {
     const fullMatch = m[0];
-    let code = fullMatch;
+    const htmlParaBlock = m[1];
+    const doubleDollarInner = m[2];
+    const singleDollarInner = m[3];
+
+    let code = "";
     let isDocumentBlock = false;
 
-    if (fullMatch.startsWith("$$") && fullMatch.endsWith("$$")) {
-      const inner = fullMatch.slice(2, -2);
-      // Multiline or whitespace-padded `$$ ... $$` is treated as a full Typst document
-      isDocumentBlock = inner.includes("\n") || (/^\s/.test(inner) && /\s$/.test(inner));
-      code = inner;
-    } else if (fullMatch.startsWith("$") && fullMatch.endsWith("$")) {
-      code = fullMatch.slice(1, -1);
+    if (htmlParaBlock !== undefined) {
+      code = htmlParaBlock;
+      isDocumentBlock = true;
+    } else if (doubleDollarInner !== undefined) {
+      code = doubleDollarInner;
+      const containsHtmlBreaks = /<(?:br|\/p|p\b|\/div|div\b)/i.test(doubleDollarInner);
+      isDocumentBlock =
+        containsHtmlBreaks ||
+        doubleDollarInner.includes("\n") ||
+        (/^\s/.test(doubleDollarInner) && /\s$/.test(doubleDollarInner));
+    } else if (singleDollarInner !== undefined) {
+      code = singleDollarInner;
       isDocumentBlock = false;
     }
 
@@ -119,7 +155,7 @@ function findTypstMatches(content: string): TypstMatch[] {
 
 /**
  * Replaces every Typst token in `content` with compiled inline SVG markup.
- * Intended for both live preview and Anki `.apkg` export (since Anki lacks native Typst).
+ * Handles both plain text and Lexical HTML `<p>...</p>` blocks cleanly.
  */
 export async function renderTypstTokensToSvg(
   content: string,
@@ -139,7 +175,7 @@ export async function renderTypstTokensToSvg(
       result += svgHtml;
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro ao compilar Typst";
-      result += `<span style="background-color:#fef2f2;color:#991b1b;font-family:monospace;font-size:0.85em;padding:1px 4px;border-radius:3px;" title="${escapeHtml(message)}">${escapeHtml(match.fullMatch)}</span>`;
+      result += `<span style="display:inline-block;max-width:100%;overflow-wrap:anywhere;background-color:#fef2f2;color:#991b1b;font-family:monospace;font-size:0.85em;padding:2px 6px;border-radius:4px;" title="${escapeHtml(message)}">${escapeHtml(htmlToTypstSource(match.code) || match.fullMatch)} (${escapeHtml(message)})</span>`;
     }
     cursor = match.end;
   }

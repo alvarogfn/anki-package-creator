@@ -9,7 +9,12 @@ const mediaStore = localforage.createInstance({
 
 const objectUrlCache = new Map<string, string>();
 
-export const MEDIA_TOKEN_REGEX = /\[\[media:([^\]\s]+)\]\]/g;
+/**
+ * Matches:
+ * - `[[media:nome-hash.png]]`
+ * - `[[media:nome-hash.png | width: 240px; border-radius: 12px;]]`
+ */
+export const MEDIA_TOKEN_REGEX = /\[\[media:([^\]|\s]+)(?:\s*\|\s*([^\]]*))?\]\]/g;
 
 export function sanitizeBaseName(input: string): string {
   const cleaned = input
@@ -102,6 +107,41 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function sanitizeCustomCss(rawCss?: string): string {
+  if (!rawCss) return "";
+  // Allow `style="..."` shorthand as well as raw `prop: value; ...`
+  let normalized = rawCss.trim();
+  const styleAttrMatch = /^style\s*=\s*["']([\s\S]*?)["']$/i.exec(normalized);
+  if (styleAttrMatch) {
+    normalized = styleAttrMatch[1] ?? "";
+  }
+  // Decode quotes if Lexical escaped them
+  normalized = normalized.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+
+  return normalized
+    .split(";")
+    .map((decl) => decl.trim())
+    .filter((decl) => {
+      if (!decl || !decl.includes(":")) return false;
+      const lower = decl.toLowerCase();
+      if (
+        lower.includes("javascript:") ||
+        lower.includes("expression(") ||
+        lower.includes("url(")
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .join("; ");
+}
+
+function buildMediaStyle(defaultStyle: string, rawCustomCss?: string): string {
+  const custom = sanitizeCustomCss(rawCustomCss);
+  if (!custom) return defaultStyle;
+  return `${defaultStyle}; ${custom};`;
+}
+
 export function extractReferencedMediaFilenames(content: string): string[] {
   const found = new Set<string>();
   MEDIA_TOKEN_REGEX.lastIndex = 0;
@@ -128,13 +168,14 @@ export function extractReferencedMediaFilenames(content: string): string[] {
 }
 
 export function replaceMediaTokensForAnki(html: string, mediaList: MediaAsset[]): string {
-  return html.replace(MEDIA_TOKEN_REGEX, (_match, rawFilename: string) => {
+  return html.replace(MEDIA_TOKEN_REGEX, (_match, rawFilename: string, rawCss?: string) => {
     const filename = rawFilename.trim();
     const asset = mediaList.find((m) => m.filename === filename);
+    const style = buildMediaStyle("max-width:100%; height:auto; border-radius:8px", rawCss);
     if (asset && isVideoAsset(asset)) {
-      return `<video src="${filename}" controls style="max-width:100%;height:auto;border-radius:8px;"></video>`;
+      return `<video src="${filename}" controls style="${style}"></video>`;
     }
-    return `<img src="${filename}" alt="${filename}" style="max-width:100%;height:auto;border-radius:8px;" />`;
+    return `<img src="${filename}" alt="${filename}" style="${style}" />`;
   });
 }
 
@@ -160,16 +201,20 @@ export async function replaceMediaTokensWithPreviewUrls(
     }
   }
 
-  let output = html.replace(MEDIA_TOKEN_REGEX, (_match, rawFilename: string) => {
+  let output = html.replace(MEDIA_TOKEN_REGEX, (_match, rawFilename: string, rawCss?: string) => {
     const filename = rawFilename.trim();
     const entry = urlMap.get(filename);
     if (!entry) {
       return `<span style="background-color:#fef2f2;color:#991b1b;font-family:monospace;font-size:0.85em;padding:1px 5px;border-radius:4px;">Mídia não encontrada: ${filename}</span>`;
     }
+    const style = buildMediaStyle(
+      "max-width:100%; max-height:320px; border-radius:8px; display:block; margin:0.5rem 0",
+      rawCss,
+    );
     if (isVideoAsset(entry.asset)) {
-      return `<video src="${entry.url}" controls style="max-width:100%;max-height:320px;border-radius:8px;display:block;margin:0.5rem 0;"></video>`;
+      return `<video src="${entry.url}" controls style="${style}"></video>`;
     }
-    return `<img src="${entry.url}" alt="${entry.asset.filename}" style="max-width:100%;max-height:320px;border-radius:8px;display:block;margin:0.5rem 0;" />`;
+    return `<img src="${entry.url}" alt="${entry.asset.filename}" style="${style}" />`;
   });
 
   // Also resolve plain <img src="filename"> / <video src="filename"> references

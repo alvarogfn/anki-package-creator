@@ -177,7 +177,8 @@ export function MediaLibraryPane({
                         {onInsertMediaRef ? (
                           <button
                             type="button"
-                            title="Inserir referência no editor"
+                            title="Inserir referência no cursor do editor"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => onInsertMediaRef(asset.filename)}
                             className="cursor-pointer rounded px-1 py-0.5 text-teal-800 hover:bg-teal-50"
                           >
@@ -209,6 +210,10 @@ export function MediaLibraryPane({
           })
         )}
       </ul>
+
+      <p className="m-0 text-[10px] leading-snug text-stone-400">
+        CSS opcional: <code className="font-mono">[[media:arq | width: 240px]]</code>
+      </p>
     </section>
   );
 }

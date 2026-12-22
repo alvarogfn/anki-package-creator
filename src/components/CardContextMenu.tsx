@@ -73,7 +73,7 @@ export function CardContextMenu({
           style={floatingStyles}
           {...getFloatingProps()}
           aria-label={`Ações para ${cardLabel}`}
-          className="z-50 min-w-44 overflow-hidden rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg"
+          className="z-50 w-56 max-w-xs overflow-hidden rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg"
         >
           <p className="m-0 mb-1 truncate border-b border-stone-100 px-2.5 py-1.5 text-[11px] font-medium text-stone-500">
             {cardLabel}

@@ -77,6 +77,11 @@ function stripSnippet(content: string): string {
   );
 }
 
+function truncateSnippet(content: string, maxLength = 240): string {
+  const clean = stripSnippet(content);
+  return clean.length > maxLength ? `${clean.slice(0, maxLength)}…` : clean;
+}
+
 export function HomePage() {
   const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -113,6 +118,10 @@ export function HomePage() {
 
   const frontTextareaRef = useRef<HTMLTextAreaElement>(null);
   const backTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const activeEditorRef = useRef<{
+    label: string;
+    insert: (text: string) => void;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -741,8 +750,8 @@ export function HomePage() {
 
   async function handleRenameMedia(asset: MediaAsset, newBaseName: string, newFilename: string) {
     if (!workspace) return;
-    const oldToken = `[[media:${asset.filename}]]`;
-    const newToken = `[[media:${newFilename}]]`;
+    const escapedOld = asset.filename.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const mediaTokenRegex = new RegExp(`\\[\\[media:${escapedOld}(?=\\s*[|\\]])`, "g");
 
     const nextMedia = workspace.media.map((item) =>
       item.id === asset.id ? { ...item, baseName: newBaseName, filename: newFilename } : item,
@@ -750,7 +759,7 @@ export function HomePage() {
 
     const replaceInStr = (text: string) =>
       text
-        .replaceAll(oldToken, newToken)
+        .replace(mediaTokenRegex, `[[media:${newFilename}`)
         .replaceAll(`src="${asset.filename}"`, `src="${newFilename}"`);
 
     const nextCards = workspace.cards.map((card) => ({
@@ -793,8 +802,62 @@ export function HomePage() {
     );
   }
 
+  function registerCodeTextarea(
+    label: string,
+    el: HTMLTextAreaElement,
+    target:
+      | { kind: "builtin"; field: "front" | "back" }
+      | { kind: "custom"; fieldName: string; index: number },
+  ) {
+    activeEditorRef.current = {
+      label,
+      insert: (text: string) => {
+        const start = el.selectionStart ?? el.value.length;
+        const end = el.selectionEnd ?? start;
+        const nextCursorPos = start + text.length;
+
+        setDraft((prev) => {
+          if (target.kind === "builtin") {
+            const current = prev[target.field];
+            return {
+              ...prev,
+              [target.field]: `${current.slice(0, start)}${text}${current.slice(end)}`,
+            };
+          }
+          const current =
+            prev.fieldValues[target.fieldName] ??
+            (target.index === 0 ? prev.front : target.index === 1 ? prev.back : "");
+          const nextValue = `${current.slice(0, start)}${text}${current.slice(end)}`;
+          return {
+            ...prev,
+            front: target.index === 0 ? nextValue : prev.front,
+            back: target.index === 1 ? nextValue : prev.back,
+            fieldValues: {
+              ...prev.fieldValues,
+              [target.fieldName]: nextValue,
+            },
+          };
+        });
+        setIsDirty(true);
+
+        requestAnimationFrame(() => {
+          el.focus();
+          el.setSelectionRange(nextCursorPos, nextCursorPos);
+        });
+      },
+    };
+  }
+
   function handleInsertMediaFromSidebar(filename: string) {
     const token = `[[media:${filename}]]`;
+    if (activeEditorRef.current) {
+      const targetLabel = activeEditorRef.current.label;
+      activeEditorRef.current.insert(token);
+      setIsDirty(true);
+      setToast({ type: "ok", message: `Referência ${filename} inserida em ${targetLabel}.` });
+      return;
+    }
+
     setDraft((prev) => ({
       ...prev,
       front: prev.front ? `${prev.front} ${token}` : token,
@@ -1254,6 +1317,9 @@ export function HomePage() {
                         media={workspace.media}
                         placeholder={`Digite o conteúdo para ${fieldName}…`}
                         onChange={(html) => updateCustomField(fieldName, html, idx)}
+                        onEditorFocus={(insert) => {
+                          activeEditorRef.current = { label: fieldName, insert };
+                        }}
                       />
                     ) : (
                       <label className="flex flex-col gap-1.5">
@@ -1263,6 +1329,13 @@ export function HomePage() {
                         <textarea
                           value={val}
                           onChange={(e) => updateCustomField(fieldName, e.target.value, idx)}
+                          onFocus={(e) =>
+                            registerCodeTextarea(fieldName, e.currentTarget, {
+                              kind: "custom",
+                              fieldName,
+                              index: idx,
+                            })
+                          }
                           rows={idx === 0 ? 4 : 3}
                           placeholder={`Conteúdo para ${fieldName} (suporta HTML e MathJax)`}
                           className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
@@ -1294,6 +1367,12 @@ export function HomePage() {
                     media={workspace.media}
                     placeholder="Digite a pergunta ou clique em \(\) / \[\] para inserir MathJax…"
                     onChange={(html) => updateDraft("front", html)}
+                    onEditorFocus={(insert) => {
+                      activeEditorRef.current = {
+                        label: isClozeCard ? "Cloze" : "Frente",
+                        insert,
+                      };
+                    }}
                   />
                 ) : (
                   <div className="flex flex-col gap-1.5">
@@ -1356,6 +1435,16 @@ export function HomePage() {
                       id="field-front-code"
                       value={draft.front}
                       onChange={(event) => updateDraft("front", event.target.value)}
+                      onFocus={(event) =>
+                        registerCodeTextarea(
+                          isClozeCard ? "Cloze" : "Frente",
+                          event.currentTarget,
+                          {
+                            kind: "builtin",
+                            field: "front",
+                          },
+                        )
+                      }
                       rows={4}
                       placeholder="Escreva a pergunta em HTML ou LaTeX: \(ax^2 + bx + c = 0\)"
                       className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
@@ -1384,6 +1473,12 @@ export function HomePage() {
                     media={workspace.media}
                     placeholder="Digite a resposta ou clique em \(\) / \[\] para inserir MathJax…"
                     onChange={(html) => updateDraft("back", html)}
+                    onEditorFocus={(insert) => {
+                      activeEditorRef.current = {
+                        label: isClozeCard ? "Extra" : "Verso",
+                        insert,
+                      };
+                    }}
                   />
                 ) : (
                   <div className="flex flex-col gap-1.5">
@@ -1438,6 +1533,12 @@ export function HomePage() {
                       id="field-back-code"
                       value={draft.back}
                       onChange={(event) => updateDraft("back", event.target.value)}
+                      onFocus={(event) =>
+                        registerCodeTextarea(isClozeCard ? "Extra" : "Verso", event.currentTarget, {
+                          kind: "builtin",
+                          field: "back",
+                        })
+                      }
                       rows={5}
                       placeholder="Escreva a resposta, explicação ou fórmulas em bloco $$...$$"
                       className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
@@ -1551,8 +1652,8 @@ export function HomePage() {
         size="sm"
       >
         <div className="flex flex-col gap-5">
-          <p className="m-0 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm text-stone-700">
-            {deleteTargetCard ? stripSnippet(deleteTargetCard.front) : ""}
+          <p className="m-0 max-h-32 overflow-y-auto break-words [overflow-wrap:anywhere] rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm text-stone-700">
+            {deleteTargetCard ? truncateSnippet(deleteTargetCard.front) : ""}
           </p>
           <div className="flex justify-end gap-2">
             <button

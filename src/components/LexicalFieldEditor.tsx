@@ -8,11 +8,15 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { $patchStyleText } from "@lexical/selection";
 import {
+  $createRangeSelection,
   $createTextNode,
   $getRoot,
   $getSelection,
   $insertNodes,
   $isRangeSelection,
+  $setSelection,
+  COMMAND_PRIORITY_LOW,
+  FOCUS_COMMAND,
   FORMAT_TEXT_COMMAND,
   type EditorState,
   type TextFormatType,
@@ -29,6 +33,7 @@ interface LexicalFieldEditorProps {
   typstEnabled?: boolean;
   media?: MediaAsset[];
   onChange: (html: string) => void;
+  onEditorFocus?: (insertAtCursor: (text: string) => void) => void;
 }
 
 const COLOR_SWATCHES = [
@@ -76,6 +81,87 @@ function SyncExternalValuePlugin({
       { tag: "external-sync" },
     );
   }, [editor, lastEmittedRef, value]);
+
+  return null;
+}
+
+interface SavedRange {
+  anchorKey: string;
+  anchorOffset: number;
+  anchorType: "text" | "element";
+  focusKey: string;
+  focusOffset: number;
+  focusType: "text" | "element";
+}
+
+function ActiveEditorPlugin({
+  onEditorFocus,
+}: {
+  onEditorFocus?: (insertAtCursor: (text: string) => void) => void;
+}) {
+  const [editor] = useLexicalComposerContext();
+  const savedRangeRef = useRef<SavedRange | null>(null);
+  const onEditorFocusRef = useRef(onEditorFocus);
+
+  useEffect(() => {
+    onEditorFocusRef.current = onEditorFocus;
+  }, [onEditorFocus]);
+
+  useEffect(() => {
+    const insertAtCursor = (text: string) => {
+      editor.update(() => {
+        let selection = $getSelection();
+        if (!$isRangeSelection(selection) && savedRangeRef.current) {
+          const s = savedRangeRef.current;
+          try {
+            const range = $createRangeSelection();
+            range.anchor.set(s.anchorKey, s.anchorOffset, s.anchorType);
+            range.focus.set(s.focusKey, s.focusOffset, s.focusType);
+            $setSelection(range);
+            selection = range;
+          } catch {
+            selection = null;
+          }
+        }
+        if ($isRangeSelection(selection)) {
+          selection.insertText(text);
+        } else {
+          $getRoot().append($createTextNode(text));
+        }
+      });
+      editor.focus();
+    };
+
+    const unregisterUpdate = editor.registerUpdateListener(({ editorState }) => {
+      editorState.read(() => {
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) {
+          savedRangeRef.current = {
+            anchorKey: selection.anchor.key,
+            anchorOffset: selection.anchor.offset,
+            anchorType: selection.anchor.type,
+            focusKey: selection.focus.key,
+            focusOffset: selection.focus.offset,
+            focusType: selection.focus.type,
+          };
+        }
+      });
+    });
+
+    const unregisterFocus = editor.registerCommand(
+      FOCUS_COMMAND,
+      () => {
+        onEditorFocusRef.current?.(insertAtCursor);
+        return false;
+      },
+      COMMAND_PRIORITY_LOW,
+    );
+
+    return () => {
+      unregisterUpdate();
+      unregisterFocus();
+    };
+  }, [editor]);
 
   return null;
 }
@@ -368,6 +454,7 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
         <button
           type="button"
           title="Inserir referência de mídia (ou digite @ no editor)"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => setMediaMenuOpen((prev) => !prev)}
           className="toolbar-chip text-xs"
         >
@@ -385,7 +472,10 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
                 <button
                   key={asset.id}
                   type="button"
-                  onClick={() => insertMediaToken(asset.filename)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    insertMediaToken(asset.filename);
+                  }}
                   className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-stone-700 hover:bg-stone-100"
                 >
                   <span className="truncate font-mono">{asset.filename}</span>
@@ -407,6 +497,7 @@ export function LexicalFieldEditor({
   typstEnabled = false,
   media = [],
   onChange,
+  onEditorFocus,
 }: LexicalFieldEditorProps) {
   const lastEmittedRef = useRef<string>("");
 
@@ -466,6 +557,7 @@ export function LexicalFieldEditor({
           </div>
           <HistoryPlugin />
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
+          <ActiveEditorPlugin onEditorFocus={onEditorFocus} />
           <SyncExternalValuePlugin value={value} lastEmittedRef={lastEmittedRef} />
         </LexicalComposer>
       </div>
