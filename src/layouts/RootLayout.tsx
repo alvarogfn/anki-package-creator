@@ -16,7 +16,13 @@ export function RootLayout() {
             to="/"
             className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-stone-900 no-underline"
           >
-            <img src="/favicon.svg" alt="" width={24} height={24} className="h-6 w-6" />
+            <img
+              src={`${import.meta.env.BASE_URL}favicon.svg`}
+              alt=""
+              width={24}
+              height={24}
+              className="h-6 w-6"
+            />
             <span>Anki Package Creator</span>
           </NavLink>
 
