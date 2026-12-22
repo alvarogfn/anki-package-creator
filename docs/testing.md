@@ -1,9 +1,10 @@
 # Testes
 
-> **Status atual:** este repositório ainda **não** possui um test runner configurado (`vitest`,
-> Testing Library ou Playwright não estão no [`package.json`](../package.json)). Hoje a verificação
-> automática é apenas estática (`npm run fmt:check`, `npm run lint`, `npm run typecheck` e
-> `npm run build`). Este documento registra as diretrizes caso uma suíte seja adicionada.
+> **Status atual:** **Vitest**, **@vitest/coverage-v8** e **@vitest/browser-playwright** estão
+> instalados e configurados em [`vite.config.ts`](../vite.config.ts) (`browser.enabled: true` com
+> Chromium headless e `coverage.provider: "v8"`). Scripts disponíveis: `npm test`,
+> `npm run test:run` e `npm run test:coverage`. Ainda não há arquivos `*.spec.*` criados no
+> repositório.
 
 Compilado das diretrizes do [Frontend Testing Guide](https://www.chromatic.com/frontend-testing-guide)
 do Chromatic e dos princípios do Testing Library. A ideia é equilibrar facilidade, manutenção e

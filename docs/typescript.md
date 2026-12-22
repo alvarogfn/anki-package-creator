@@ -57,7 +57,6 @@ Com `verbatimModuleSyntax: true`, tipo não viaja no import de valor:
 ```ts
 // ✗ o tipo some no emit e sobra import sem binding de runtime
 import { StudyCard, formatCardPreview } from "../lib/cards";
-
 // ✓
 import { formatCardPreview } from "../lib/cards";
 import type { StudyCard } from "../lib/schemas";
@@ -72,18 +71,21 @@ código atual ainda importe sem extensão (`.ts`/`.tsx`).
 
 ## Aliases
 
-Atualmente o projeto **não** possui aliases de caminho configurados em `tsconfig.app.json` nem em
-`vite.config.ts`: os imports usam caminhos relativos.
+O projeto configura aliases de caminho em [`tsconfig.app.json`](../tsconfig.app.json) e
+[`vite.config.ts`](../vite.config.ts) para evitar caminhos relativos longos:
 
-A estrutura real de `src/` hoje é:
+- `components/*` -> `./src/components/*`
+- `layouts/*` -> `./src/layouts/*`
+- `lib/*` -> `./src/lib/*`
+- `pages/*` -> `./src/pages/*`
 
-- `src/components/` — componentes de UI e modais;
-- `src/layouts/` — layouts de rota;
-- `src/lib/` — schemas Zod, persistência (`localforage`), MathJax, Typst, Shiki, import/export `.apkg`/`.colpkg`;
-- `src/pages/` — páginas de rota (`HomePage`, `AboutPage`).
+Import relativo pode continuar sendo usado dentro da mesma pasta; ao atravessar pastas, prefira o
+alias:
 
-> Nota: se decidirmos configurar aliases (ex.: `components/*`, `lib/*`, `pages/*`, `layouts/*`),
-> será preciso atualizar `tsconfig.app.json` e `vite.config.ts` juntos e documentar aqui.
+```ts
+import { CardPreview } from "components/CardPreview";
+import type { StudyCard } from "lib/schemas";
+```
 
 ## Constantes de módulo
 

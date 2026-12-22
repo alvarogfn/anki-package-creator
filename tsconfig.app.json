@@ -17,7 +17,13 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "components/*": ["./src/components/*"],
+      "layouts/*": ["./src/layouts/*"],
+      "lib/*": ["./src/lib/*"],
+      "pages/*": ["./src/pages/*"]
+    }
   },
   "include": ["src"]
 }

@@ -52,8 +52,10 @@ src/
     └── NotFoundPage.tsx
 ```
 
-Quando um componente crescer a ponto de precisar de `styles.ts`, `types.ts` ou spec dedicada, ele
-pode evoluir para uma subpasta própria com nome consistente.
+**Direção futura:** os componentes novos e refatorados migrarão gradualmente para subpastas por
+componente (`src/components/<nome>/<nome>.tsx` ou `src/pages/<rota>/components/<nome>/<nome>.tsx`),
+seguindo `kebab-case` conforme [`docs/naming-conventions.md`](./naming-conventions.md), com `styles.ts`,
+`types.ts` e spec colada ao lado quando aplicável.
 
 ## Inventário obrigatório antes de criar UI
 
