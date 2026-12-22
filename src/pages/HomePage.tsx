@@ -25,6 +25,7 @@ import {
   type StudyCard,
   type WorkspaceData,
 } from "../lib/schemas";
+import { usePageSeo } from "../lib/seo";
 import {
   clearWorkspaceStorage,
   createId,
@@ -83,6 +84,13 @@ function truncateSnippet(content: string, maxLength = 240): string {
 }
 
 export function HomePage() {
+  usePageSeo({
+    title: "Editor Web Anki Gratuito e Sem Anúncios — Criar Cards com Typst e MathJax",
+    description:
+      "Como criar cards Anki no navegador de graça e sem anúncios: editor web com preview em tempo real, MathJax, Typst em SVG (Lilaq, CeTZ), imagens, vídeos e exportação .apkg.",
+    canonicalPath: "/",
+  });
+
   const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftState>({
@@ -946,7 +954,10 @@ export function HomePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="sr-only">Editor de pacotes Anki com MathJax</h1>
+      <h1 className="sr-only">
+        Editor web Anki gratuito e sem anúncios — como criar cards Anki no navegador com Typst e
+        MathJax
+      </h1>
 
       {/* Barra de ferramentas superior (linha única) */}
       <section
@@ -1592,6 +1603,51 @@ export function HomePage() {
           </footer>
         </section>
       </div>
+
+      {/* Guia rápido e perguntas frequentes (SEO + ajuda discreta) */}
+      <section
+        aria-label="Guia rápido e perguntas frequentes"
+        className="rounded-2xl border border-stone-200 bg-white px-5 py-4 shadow-xs"
+      >
+        <h2 className="m-0 mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500">
+          Guia rápido — Editor Web Anki gratuito e sem anúncios
+        </h2>
+        <div className="divide-y divide-stone-100 text-sm text-stone-700">
+          <details className="py-2.5">
+            <summary className="cursor-pointer font-medium text-stone-900">
+              Como criar cards Anki no navegador?
+            </summary>
+            <p className="m-0 mt-1.5 text-xs leading-relaxed text-stone-600">
+              Use o editor visual <strong>Lexical</strong> ou o modo <strong>Código</strong> para
+              montar cards <em>Básico</em>, <em>Básico + Invertido</em>, <em>Cloze</em> ou tipos
+              personalizados importados de arquivos <code>.apkg</code>/<code>.txt</code>. Tudo é
+              salvo automaticamente no IndexedDB do seu navegador e exportado direto em{" "}
+              <code>.apkg</code>.
+            </p>
+          </details>
+          <details className="py-2.5">
+            <summary className="cursor-pointer font-medium text-stone-900">
+              Como usar Typst no Anki?
+            </summary>
+            <p className="m-0 mt-1.5 text-xs leading-relaxed text-stone-600">
+              Habilite o botão <strong>Typst</strong> na barra superior e escreva fórmulas inline ou
+              documentos completos entre <code>$$ ... $$</code>. O editor já traz <code>lilaq</code>
+              , <code>cetz</code> e <code>cetz-plot</code> configuráveis e converte tudo em{" "}
+              <strong>SVG</strong> embutido compatível com qualquer versão do Anki.
+            </p>
+          </details>
+          <details className="py-2.5">
+            <summary className="cursor-pointer font-medium text-stone-900">
+              Este editor Anki é realmente gratuito, sem anúncios e privado?
+            </summary>
+            <p className="m-0 mt-1.5 text-xs leading-relaxed text-stone-600">
+              Sim: 100% gratuito, sem anúncios, sem login e sem enviar seus cards para servidores
+              externos. Você também pode anexar imagens, GIFs e vídeos com CSS personalizado (
+              <code>[[media:arquivo | width: 240px]]</code>) e fazer backup em JSON quando quiser.
+            </p>
+          </details>
+        </div>
+      </section>
 
       {/* Menu flutuante ao segurar / botão direito no card */}
       <CardContextMenu

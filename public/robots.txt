@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://alvarogfn.github.io/anki-package-creator/sitemap.xml

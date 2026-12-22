@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { usePageSeo } from "../lib/seo";
 
 const STACK_ITEMS = [
   {
@@ -33,6 +34,13 @@ const SCRIPTS = [
 ] as const;
 
 export function AboutPage() {
+  usePageSeo({
+    title: "Sobre o Anki Package Creator — Editor Web Anki Gratuito e Sem Anúncios",
+    description:
+      "Conheça a arquitetura 100% client-side do Anki Package Creator: React 19, Lexical, MathJax, Typst em SVG, IndexedDB e exportação .apkg no navegador.",
+    canonicalPath: "/sobre",
+  });
+
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-10">
       <div className="flex flex-col gap-3">

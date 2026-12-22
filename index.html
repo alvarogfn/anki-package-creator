@@ -3,11 +3,156 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Anki Package Creator</title>
+    <title>Editor Web Anki Gratuito e Sem Anúncios — Criar Cards com Typst e MathJax</title>
     <meta
       name="description"
-      content="Aplicação front-end React para criação e organização de pacotes de cartões Anki."
+      content="Como criar cards Anki no navegador de graça e sem anúncios: editor web com preview em tempo real, MathJax, Typst em SVG (Lilaq, CeTZ), imagens, vídeos e exportação .apkg."
     />
+    <meta
+      name="keywords"
+      content="como criar cards anki no navegador, editor web anki, usar typst no anki, editor anki sem anuncios gratuito, criar pacote apkg online, anki mathjax online, flashcards anki gratis, typst svg anki, cetz anki, lilaq anki, anki cloze editor web, exportar apkg navegador"
+    />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta name="author" content="alvarogfn" />
+    <meta name="application-name" content="Anki Package Creator" />
+    <meta name="theme-color" content="#1c1917" />
+    <meta name="color-scheme" content="light" />
+    <link rel="canonical" href="https://alvarogfn.github.io/anki-package-creator/" />
+
+    <!-- Open Graph / Facebook / WhatsApp / Discord / LinkedIn -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Anki Package Creator" />
+    <meta property="og:url" content="https://alvarogfn.github.io/anki-package-creator/" />
+    <meta
+      property="og:title"
+      content="Editor Web Anki Gratuito e Sem Anúncios — Typst, MathJax e .apkg"
+    />
+    <meta
+      property="og:description"
+      content="Aprenda como criar cards Anki no navegador em segundos: editor visual Lexical, fórmulas MathJax, gráficos Typst em SVG (Lilaq e CeTZ), biblioteca de mídia local e exportação direta em .apkg."
+    />
+    <meta
+      property="og:image"
+      content="https://alvarogfn.github.io/anki-package-creator/og-image.jpg"
+    />
+    <meta
+      property="og:image:secure_url"
+      content="https://alvarogfn.github.io/anki-package-creator/og-image.jpg"
+    />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1344" />
+    <meta property="og:image:height" content="756" />
+    <meta
+      property="og:image:alt"
+      content="Preview do Anki Package Creator: editor web gratuito e sem anúncios de cards Anki com Typst SVG, MathJax e exportação .apkg"
+    />
+
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Editor Web Anki Gratuito e Sem Anúncios — Typst, MathJax e .apkg"
+    />
+    <meta
+      name="twitter:description"
+      content="Crie flashcards Anki no navegador sem instalar nada, sem conta e sem anúncios. Suporte a Typst em SVG, MathJax, imagens, vídeos e exportação .apkg."
+    />
+    <meta
+      name="twitter:image"
+      content="https://alvarogfn.github.io/anki-package-creator/og-image.jpg"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Editor Web Anki gratuito e sem anúncios com suporte a Typst em SVG e MathJax"
+    />
+
+    <!-- Dados estruturados (Schema.org JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "Anki Package Creator",
+            "alternateName": [
+              "Editor Web Anki",
+              "Como criar cards Anki no navegador",
+              "Usar Typst no Anki",
+              "Editor Anki sem anúncios gratuito"
+            ],
+            "url": "https://alvarogfn.github.io/anki-package-creator/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "All",
+            "browserRequirements": "Requires JavaScript and IndexedDB",
+            "inLanguage": "pt-BR",
+            "isAccessibleForFree": true,
+            "description": "Editor web gratuito e sem anúncios para criar cards Anki diretamente no navegador com preview em tempo real, MathJax, Typst em SVG (Lilaq, CeTZ, cetz-plot), mídias locais, histórico de versões e exportação em .apkg.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "BRL"
+            },
+            "featureList": [
+              "Editor visual Lexical e editor de código HTML/LaTeX",
+              "Preview em tempo real logo abaixo de cada campo",
+              "Fórmulas matemáticas com MathJax 3 em SVG",
+              "Documentos e gráficos Typst convertidos em SVG (com Lilaq, CeTZ e cetz-plot)",
+              "Biblioteca de imagens, GIFs e vídeos com hash fixo e CSS customizado",
+              "Auto-salvamento no IndexedDB, histórico de revisões e backup JSON",
+              "Importação de tipos de nota (.apkg/.txt) e exportação direta de pacotes .apkg"
+            ],
+            "screenshot": "https://alvarogfn.github.io/anki-package-creator/og-image.jpg",
+            "author": {
+              "@type": "Person",
+              "name": "alvarogfn",
+              "url": "https://github.com/alvarogfn"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Como criar cards Anki no navegador?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Abra o Anki Package Creator no navegador, escolha o tipo de nota (Básico, Básico + Invertido, Cloze ou personalizado), escreva no editor visual Lexical ou em código com preview em tempo real e clique em Exportar .apkg para importar direto no Anki."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Como usar Typst no Anki?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ative a opção de fórmulas Typst na barra superior e escreva fórmulas inline ou documentos Typst em bloco com $$ ... $$. O editor compila automaticamente o código Typst (incluindo Lilaq, CeTZ e cetz-plot) para SVG embutido, que funciona em qualquer versão do Anki."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Este editor Anki é gratuito e sem anúncios?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sim. O Anki Package Creator é 100% gratuito, sem anúncios, sem cadastro e sem rastreamento. Todo o processamento e salvamento acontecem localmente no seu navegador via IndexedDB."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "É possível adicionar imagens, GIFs, vídeos e MathJax nos cards?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sim. Você pode fazer upload de imagens, GIFs e vídeos na biblioteca local, referenciá-los com [[media:arquivo | width: 240px]] usando autocompletar (@) e escrever fórmulas em MathJax (\\( \\) e \\[ \\]) com exportação completa em .apkg."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,6 +163,18 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width: 720px; margin: 2rem auto; padding: 1.5rem; font-family: sans-serif">
+        <h1>Editor Web Anki Gratuito e Sem Anúncios</h1>
+        <p>
+          O Anki Package Creator é uma ferramenta gratuita para criar cards Anki diretamente no
+          navegador, sem anúncios e sem cadastro. Suporta MathJax, Typst em SVG (Lilaq, CeTZ e
+          cetz-plot), imagens, GIFs, vídeos, histórico de revisões e exportação direta em formato
+          <code>.apkg</code>.
+        </p>
+        <p>Ative o JavaScript no navegador para usar o editor interativo.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
