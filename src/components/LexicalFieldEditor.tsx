@@ -61,6 +61,14 @@ const COLOR_SWATCHES = [
   "#7c3aed", // violet-600
 ] as const;
 
+const HIGHLIGHT_SWATCHES = [
+  "#fef08a", // yellow-200
+  "#bbf7d0", // green-200
+  "#bae6fd", // sky-200
+  "#fbcfe8", // pink-200
+  "#fed7aa", // orange-200
+] as const;
+
 const HYDRATE_FORMULA_REGEX =
   /(?:<p\b[^>]*>\s*\$\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\$\s*<\/p>|\$\$([\s\S]+?)\$\$|<p\b[^>]*>\s*\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\s*<\/p>|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?!\$)([^$]+?)(?<!\$)\$)/gi;
 
@@ -526,6 +534,7 @@ function MediaAutocompletePlugin({ media }: { media: MediaAsset[] }) {
 function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media: MediaAsset[] }) {
   const [editor] = useLexicalComposerContext();
   const [activeColor, setActiveColor] = useState("#dc2626");
+  const [activeHighlight, setActiveHighlight] = useState("#fef08a");
   const [mediaMenuOpen, setMediaMenuOpen] = useState(false);
 
   function format(type: TextFormatType) {
@@ -541,6 +550,17 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
       }
     });
     if (color) setActiveColor(color);
+    editor.focus();
+  }
+
+  function applyHighlight(bgColor: string | null) {
+    editor.update(() => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) {
+        $patchStyleText(selection, { "background-color": bgColor });
+      }
+    });
+    if (bgColor) setActiveHighlight(bgColor);
     editor.focus();
   }
 
@@ -680,10 +700,71 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
         <button
           type="button"
           title="Remover cor do texto"
+          aria-label="Remover cor do texto"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => applyColor(null)}
-          className="toolbar-chip px-1.5 text-[11px] text-stone-500"
+          className="toolbar-chip min-w-5 px-1 text-[11px] text-stone-500"
         >
-          Limpar cor
+          ×
+        </button>
+      </div>
+
+      <span className="mx-1 h-4 w-px bg-stone-300" aria-hidden="true" />
+
+      {/* Marcador de texto (background-color) */}
+      <div className="flex items-center gap-1" role="group" aria-label="Marcador de texto">
+        <label
+          title="Escolher cor do marcador de texto"
+          className="toolbar-chip relative flex items-center gap-1 overflow-hidden px-1.5"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-3.5 w-3.5"
+          >
+            <path d="m9 11-6 6v3h9l3-3" />
+            <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+          </svg>
+          <span
+            className="h-2.5 w-2.5 rounded-sm border border-stone-300"
+            style={{ backgroundColor: activeHighlight }}
+          />
+          <input
+            type="color"
+            value={activeHighlight}
+            onChange={(e) => applyHighlight(e.target.value)}
+            aria-label="Seletor de cor do marcador de texto"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </label>
+
+        {HIGHLIGHT_SWATCHES.map((swatch) => (
+          <button
+            key={swatch}
+            type="button"
+            title={`Marca-texto ${swatch}`}
+            aria-label={`Aplicar marcador ${swatch}`}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => applyHighlight(swatch)}
+            className="h-4 w-4 cursor-pointer rounded-sm border border-stone-300 transition-transform hover:scale-110"
+            style={{ backgroundColor: swatch }}
+          />
+        ))}
+
+        <button
+          type="button"
+          title="Remover marcador de texto"
+          aria-label="Remover marcador de texto"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => applyHighlight(null)}
+          className="toolbar-chip min-w-5 px-1 text-[11px] text-stone-500"
+        >
+          ×
         </button>
       </div>
 
