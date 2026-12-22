@@ -258,10 +258,11 @@ export function HomePage() {
   async function handleCreateCard() {
     if (!workspace) return;
     const now = new Date().toISOString();
+    const defaultNoteType = customNoteTypes[0]?.id ?? "basic";
     const newCard: StudyCard = {
       id: createId(),
       deck: workspace.settings.defaultDeck || "Geral",
-      noteType: "basic",
+      noteType: defaultNoteType,
       front: "",
       back: "",
       fieldValues: {},
@@ -973,7 +974,7 @@ export function HomePage() {
           <button
             id="btn-new-card"
             type="button"
-            disabled={!customNoteTypes.some((nt) => Boolean(nt.ankiId))}
+            disabled={customNoteTypes.length === 0}
             onClick={handleCreateCard}
             className="btn-secondary px-3 py-1.5 text-xs"
           >
@@ -983,7 +984,7 @@ export function HomePage() {
           <button
             id="btn-duplicate-card"
             type="button"
-            disabled={!selectedCard || !customNoteTypes.some((nt) => Boolean(nt.ankiId))}
+            disabled={!selectedCard || customNoteTypes.length === 0}
             onClick={() => handleDuplicateCard()}
             className="btn-secondary px-3 py-1.5 text-xs"
           >
@@ -993,7 +994,7 @@ export function HomePage() {
           <button
             id="btn-delete-card"
             type="button"
-            disabled={!selectedCard || !customNoteTypes.some((nt) => Boolean(nt.ankiId))}
+            disabled={!selectedCard || customNoteTypes.length === 0}
             onClick={() => setDeleteTargetCard(selectedCard)}
             className="btn-danger px-3 py-1.5 text-xs"
           >
@@ -1054,11 +1055,7 @@ export function HomePage() {
           <button
             id="btn-export-apkg"
             type="button"
-            disabled={
-              isExporting ||
-              workspace.cards.length === 0 ||
-              !customNoteTypes.some((nt) => Boolean(nt.ankiId))
-            }
+            disabled={isExporting || workspace.cards.length === 0 || customNoteTypes.length === 0}
             onClick={handleExportApkg}
             className="btn-primary px-3 py-1.5 text-xs"
           >
@@ -1081,7 +1078,7 @@ export function HomePage() {
         </div>
       ) : null}
 
-      {!customNoteTypes.some((nt) => Boolean(nt.ankiId)) ? (
+      {customNoteTypes.length === 0 ? (
         <section
           aria-label="Importar tipos de cards"
           className="flex min-h-[26rem] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-12 text-center shadow-xs"

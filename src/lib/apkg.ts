@@ -262,9 +262,8 @@ export async function exportCardsToApkg(
   }
 
   const hasBuiltinCard = cards.some((card) => isBuiltinNoteType(card.noteType));
-  const hasSyncedTypes = customNoteTypes.some((nt) => Boolean(nt.ankiId));
 
-  if (hasBuiltinCard && !hasSyncedTypes) {
+  if (hasBuiltinCard && customNoteTypes.length === 0) {
     throw new Error(
       "Envie primeiro um arquivo .colpkg ou .apkg com seus tipos de cards para exportar.",
     );
@@ -299,22 +298,32 @@ export async function exportCardsToApkg(
     return instance;
   };
 
-  // Match builtin cards to the user's real imported Anki note types when available
+  // Match builtin cards to imported Anki note types first, or any existing user note type
   const findMatchingSyncedType = (builtin: string): CustomNoteType | undefined => {
     if (builtin === "cloze") {
-      return customNoteTypes.find((nt) => nt.ankiId && nt.kind === "cloze");
+      return (
+        customNoteTypes.find((nt) => nt.ankiId && nt.kind === "cloze") ??
+        customNoteTypes.find((nt) => nt.kind === "cloze") ??
+        customNoteTypes[0]
+      );
     }
     if (builtin === "basic_reversed") {
       return (
         customNoteTypes.find(
           (nt) => nt.ankiId && nt.kind === "normal" && nt.templates.length >= 2,
-        ) ?? customNoteTypes.find((nt) => nt.ankiId && nt.kind === "normal")
+        ) ??
+        customNoteTypes.find((nt) => nt.ankiId && nt.kind === "normal") ??
+        customNoteTypes.find((nt) => nt.kind === "normal") ??
+        customNoteTypes[0]
       );
     }
     return (
       customNoteTypes.find(
         (nt) => nt.ankiId && nt.kind === "normal" && nt.templates.length === 1,
-      ) ?? customNoteTypes.find((nt) => nt.ankiId && nt.kind === "normal")
+      ) ??
+      customNoteTypes.find((nt) => nt.ankiId && nt.kind === "normal") ??
+      customNoteTypes.find((nt) => nt.kind === "normal") ??
+      customNoteTypes[0]
     );
   };
 
