@@ -1,4 +1,4 @@
-import { BackupPayloadSchema, type BackupPayload, type WorkspaceData } from "./schemas";
+import { BackupPayloadSchema, type BackupPayload, type WorkspaceData } from "lib/schemas";
 
 export function downloadBackupJson(data: WorkspaceData): string {
   const exportedAt = new Date().toISOString();

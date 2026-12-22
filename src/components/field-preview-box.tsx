@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { hasMathJax, renderCardHtml } from "../lib/mathjax";
+import { hasMathJax, renderCardHtml } from "lib/mathjax";
 import {
   extractReferencedMediaFilenames,
   replaceMediaTokensWithPreviewUrls,
-} from "../lib/mediaStorage";
-import { type MediaAsset } from "../lib/schemas";
-import { hasTypst, renderTypstTokensToSvg } from "../lib/typst";
+} from "lib/media-storage";
+import { type MediaAsset } from "lib/schemas";
+import { hasTypst, renderTypstTokensToSvg } from "lib/typst";
 
 interface FieldPreviewBoxProps {
   label: string;

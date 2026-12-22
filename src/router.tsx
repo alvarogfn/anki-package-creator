@@ -1,9 +1,9 @@
 import { createBrowserRouter } from "react-router";
 
-import { RootLayout } from "./layouts/RootLayout";
-import { AboutPage } from "./pages/AboutPage";
-import { HomePage } from "./pages/HomePage";
-import { NotFoundPage } from "./pages/NotFoundPage";
+import { RootLayout } from "layouts/root-layout";
+import { AboutPage } from "pages/about-page";
+import { HomePage } from "pages/home-page";
+import { NotFoundPage } from "pages/not-found-page";
 
 export const router = createBrowserRouter(
   [

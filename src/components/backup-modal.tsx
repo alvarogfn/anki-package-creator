@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 
-import { downloadBackupJson, parseBackupFile } from "../lib/backup";
-import { type BackupPayload, type WorkspaceData } from "../lib/schemas";
-import { Modal } from "./Modal";
+import { Modal } from "components/modal";
+import { downloadBackupJson, parseBackupFile } from "lib/backup";
+import { type BackupPayload, type WorkspaceData } from "lib/schemas";
 
 interface BackupModalProps {
   open: boolean;

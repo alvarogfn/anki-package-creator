@@ -1,6 +1,6 @@
 import { $typst } from "@myriaddreamin/typst.ts";
 
-import { DEFAULT_TYPST_HEADER } from "./schemas";
+import { DEFAULT_TYPST_HEADER } from "lib/schemas";
 
 const COMPILER_WASM_URL =
   "https://cdn.jsdelivr.net/npm/@myriaddreamin/typst-ts-web-compiler@0.7.0/pkg/typst_ts_web_compiler_bg.wasm";

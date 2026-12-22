@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { DEFAULT_TYPST_HEADER } from "../lib/schemas";
-import { Modal } from "./Modal";
-import { ShikiCodeEditor } from "./ShikiCodeEditor";
+import { Modal } from "components/modal";
+import { ShikiCodeEditor } from "components/shiki-code-editor";
+import { DEFAULT_TYPST_HEADER } from "lib/schemas";
 
 interface TypstConfigModalProps {
   open: boolean;

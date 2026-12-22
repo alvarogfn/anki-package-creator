@@ -15,7 +15,7 @@ import {
   FormulaInlineWidget,
   type FormulaBlockKind,
   type FormulaInlineKind,
-} from "./FormulaEditorWidgets";
+} from "components/formula-editor-widgets";
 
 export type { FormulaBlockKind, FormulaInlineKind };
 

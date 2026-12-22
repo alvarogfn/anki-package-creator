@@ -55,6 +55,6 @@ export default defineConfig({
       "warn",
       { fixStyle: "separate-type-imports", prefer: "type-imports" },
     ],
-    "unicorn/filename-case": ["warn", { case: "kebabCase" }],
+    "unicorn/filename-case": ["error", { case: "kebabCase" }],
   },
 });

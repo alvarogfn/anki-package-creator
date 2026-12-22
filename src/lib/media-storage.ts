@@ -1,6 +1,6 @@
 import localforage from "localforage";
 
-import { type MediaAsset } from "./schemas";
+import { type MediaAsset } from "lib/schemas";
 
 const mediaStore = localforage.createInstance({
   name: "anki-package-creator",

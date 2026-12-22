@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 
-import { importNoteTypesFromFile } from "../lib/notetypeImport";
-import { type CustomNoteType } from "../lib/schemas";
-import { Modal } from "./Modal";
+import { Modal } from "components/modal";
+import { importNoteTypesFromFile } from "lib/notetype-import";
+import { type CustomNoteType } from "lib/schemas";
 
 interface NoteTypesModalProps {
   open: boolean;

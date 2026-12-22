@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 
+import { Modal } from "components/modal";
 import {
   getNoteTypeLabel,
   REVISION_ACTION_LABELS,
   type CardRevision,
   type CustomNoteType,
-} from "../lib/schemas";
-import { Modal } from "./Modal";
+} from "lib/schemas";
 
 interface HistoryModalProps {
   open: boolean;

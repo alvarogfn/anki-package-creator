@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-import { usePageSeo } from "../lib/seo";
+import { usePageSeo } from "lib/seo";
 
 const STACK_ITEMS = [
   {
