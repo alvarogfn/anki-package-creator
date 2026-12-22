@@ -60,8 +60,9 @@ export function HighlightedTextarea({
         ref={preRef}
         aria-hidden="true"
         className="pointer-events-none m-0 min-h-full w-full overflow-hidden whitespace-pre-wrap break-words p-3 font-mono text-[13px] leading-relaxed text-stone-900"
-        dangerouslySetInnerHTML={{ __html: highlightedHtml }}
-      />
+      >
+        <code dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
+      </pre>
       <textarea
         ref={textareaRef}
         id={id}
@@ -71,6 +72,12 @@ export function HighlightedTextarea({
         onScroll={handleScroll}
         rows={rows}
         spellCheck={false}
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        data-gramm="false"
+        data-gramm_editor="false"
+        data-enable-grammarly="false"
         placeholder={placeholder}
         className="absolute inset-0 h-full w-full resize-none border-0 bg-transparent p-3 font-mono text-[13px] leading-relaxed text-transparent caret-stone-900 outline-none placeholder:text-stone-400"
       />

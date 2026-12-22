@@ -408,6 +408,13 @@ html.dark::highlight(apc-typst-bg) {
 }
 
 /* Lexical MathJax / Typst mini-editor boxes (dark mode) */
+html.dark .formula-mini-idle {
+  background-color: rgba(255, 255, 255, 0.03);
+  border-color: #2f2b28;
+}
+html.dark .formula-mini-idle:hover {
+  border-color: #4a4540;
+}
 html.dark .formula-mini-mjx {
   background-color: rgba(180, 83, 9, 0.14);
   border-color: rgba(251, 191, 36, 0.35);
