@@ -1,4 +1,5 @@
 import localforage from "localforage";
+
 import { type MediaAsset } from "./schemas";
 
 const mediaStore = localforage.createInstance({

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+
 import {
   getNoteTypeLabel,
   REVISION_ACTION_LABELS,

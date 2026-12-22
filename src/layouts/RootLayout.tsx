@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+
 import { ThemeToggle } from "../components/ThemeToggle";
 
 export function RootLayout() {

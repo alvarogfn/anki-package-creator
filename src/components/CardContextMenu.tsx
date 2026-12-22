@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import {
   FloatingFocusManager,
   FloatingPortal,
@@ -10,7 +12,6 @@ import {
   useInteractions,
   useRole,
 } from "@floating-ui/react";
-import { useEffect } from "react";
 
 interface CardContextMenuProps {
   open: boolean;

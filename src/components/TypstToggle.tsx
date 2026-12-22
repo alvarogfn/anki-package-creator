@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import {
   FloatingPortal,
   autoUpdate,
@@ -12,7 +14,6 @@ import {
   useInteractions,
   useRole,
 } from "@floating-ui/react";
-import { useState } from "react";
 
 interface TypstToggleProps {
   checked: boolean;

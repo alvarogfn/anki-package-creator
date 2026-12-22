@@ -1,3 +1,5 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+
 import { $generateHtmlFromNodes, $generateNodesFromDOM } from "@lexical/html";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
@@ -23,7 +25,7 @@ import {
   type EditorState,
   type TextFormatType,
 } from "lexical";
-import { useEffect, useMemo, useRef, useState } from "react";
+
 import { isVideoAsset } from "../lib/mediaStorage";
 import { type MediaAsset } from "../lib/schemas";
 import {

@@ -1,0 +1,18 @@
+pre-commit:
+  commands:
+    lint:
+      glob: "*.{ts,tsx}"
+      run: npx oxlint -f stylish --fix --disable-nested-config {staged_files}
+      stage_fixed: true
+    fmt:
+      glob: "*.{ts,tsx,js,json,yml,yaml,md}"
+      run: npx oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+pre-push:
+  commands:
+    build:
+      run: npm run build
+commit-msg:
+  commands:
+    lint:
+      run: npx commitlint --edit {1}

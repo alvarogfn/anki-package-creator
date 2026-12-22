@@ -1,3 +1,5 @@
+import { type ReactNode } from "react";
+
 import {
   FloatingFocusManager,
   FloatingOverlay,
@@ -8,7 +10,6 @@ import {
   useInteractions,
   useRole,
 } from "@floating-ui/react";
-import { type ReactNode } from "react";
 
 interface ModalProps {
   open: boolean;

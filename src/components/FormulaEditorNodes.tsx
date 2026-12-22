@@ -1,3 +1,5 @@
+import { type ReactNode } from "react";
+
 import {
   DecoratorNode,
   type DOMExportOutput,
@@ -7,7 +9,7 @@ import {
   type SerializedLexicalNode,
   type Spread,
 } from "lexical";
-import { type ReactNode } from "react";
+
 import {
   FormulaBlockWidget,
   FormulaInlineWidget,
