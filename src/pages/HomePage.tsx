@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BackupModal } from "../components/BackupModal";
 import { CardContextMenu } from "../components/CardContextMenu";
 import { FieldPreviewBox } from "../components/FieldPreviewBox";
+import { HighlightedTextarea } from "../components/HighlightedTextarea";
 import { HistoryModal } from "../components/HistoryModal";
 import { LexicalFieldEditor } from "../components/LexicalFieldEditor";
 import { MediaLibraryPane } from "../components/MediaLibraryPane";
@@ -1337,7 +1338,7 @@ export function HomePage() {
                         <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
                           {fieldName}
                         </span>
-                        <textarea
+                        <HighlightedTextarea
                           value={val}
                           onChange={(e) => updateCustomField(fieldName, e.target.value, idx)}
                           onFocus={(e) =>
@@ -1348,8 +1349,7 @@ export function HomePage() {
                             })
                           }
                           rows={idx === 0 ? 4 : 3}
-                          placeholder={`Conteúdo para ${fieldName} (suporta HTML e MathJax)`}
-                          className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                          placeholder={`Conteúdo para ${fieldName} (suporta HTML, MathJax e Typst)`}
                         />
                       </label>
                     )}
@@ -1415,15 +1415,23 @@ export function HomePage() {
                           <>
                             <button
                               type="button"
-                              title="Inserir Typst inline ($$...$$)"
-                              onClick={() => wrapCodeDelimiter("front", "$$", "$$")}
+                              title="Inserir fórmula Typst inline ($math$)"
+                              onClick={() => wrapCodeDelimiter("front", "$", "$")}
                               className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
                             >
-                              {"$$"}
+                              {"$"}
                             </button>
                             <button
                               type="button"
-                              title="Inserir Typst em bloco ($$ ... $$)"
+                              title="Inserir bloco matemático Typst ($ math $)"
+                              onClick={() => wrapCodeDelimiter("front", "$ ", " $")}
+                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                            >
+                              {"$ $"}
+                            </button>
+                            <button
+                              type="button"
+                              title="Inserir documento Typst ($$ ... $$)"
                               onClick={() => wrapCodeDelimiter("front", "$$\n", "\n$$")}
                               className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
                             >
@@ -1441,8 +1449,8 @@ export function HomePage() {
                         </button>
                       </div>
                     </div>
-                    <textarea
-                      ref={frontTextareaRef}
+                    <HighlightedTextarea
+                      textareaRef={frontTextareaRef}
                       id="field-front-code"
                       value={draft.front}
                       onChange={(event) => updateDraft("front", event.target.value)}
@@ -1457,8 +1465,7 @@ export function HomePage() {
                         )
                       }
                       rows={4}
-                      placeholder="Escreva a pergunta em HTML ou LaTeX: \(ax^2 + bx + c = 0\)"
-                      className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                      placeholder="Escreva a pergunta em HTML, MathJax \(...\) ou Typst $$...$$"
                     />
                   </div>
                 )}
@@ -1521,15 +1528,23 @@ export function HomePage() {
                           <>
                             <button
                               type="button"
-                              title="Inserir Typst inline ($$...$$)"
-                              onClick={() => wrapCodeDelimiter("back", "$$", "$$")}
+                              title="Inserir fórmula Typst inline ($math$)"
+                              onClick={() => wrapCodeDelimiter("back", "$", "$")}
                               className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
                             >
-                              {"$$"}
+                              {"$"}
                             </button>
                             <button
                               type="button"
-                              title="Inserir Typst em bloco ($$ ... $$)"
+                              title="Inserir bloco matemático Typst ($ math $)"
+                              onClick={() => wrapCodeDelimiter("back", "$ ", " $")}
+                              className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
+                            >
+                              {"$ $"}
+                            </button>
+                            <button
+                              type="button"
+                              title="Inserir documento Typst ($$ ... $$)"
                               onClick={() => wrapCodeDelimiter("back", "$$\n", "\n$$")}
                               className="toolbar-chip font-mono text-[11px] text-teal-800 hover:bg-teal-50"
                             >
@@ -1539,8 +1554,8 @@ export function HomePage() {
                         ) : null}
                       </div>
                     </div>
-                    <textarea
-                      ref={backTextareaRef}
+                    <HighlightedTextarea
+                      textareaRef={backTextareaRef}
                       id="field-back-code"
                       value={draft.back}
                       onChange={(event) => updateDraft("back", event.target.value)}
@@ -1551,8 +1566,7 @@ export function HomePage() {
                         })
                       }
                       rows={5}
-                      placeholder="Escreva a resposta, explicação ou fórmulas em bloco $$...$$"
-                      className="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 p-3 font-mono text-[13px] leading-relaxed text-stone-900 outline-none transition-colors focus:border-stone-400 focus:bg-white"
+                      placeholder="Escreva a resposta, $math$, $ math $ ou documento $$ ... $$"
                     />
                   </div>
                 )}

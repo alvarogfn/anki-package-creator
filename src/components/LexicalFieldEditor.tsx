@@ -24,6 +24,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isVideoAsset } from "../lib/mediaStorage";
 import { type MediaAsset } from "../lib/schemas";
+import { clearEditorCssHighlights, updateEditorCssHighlights } from "../lib/syntaxHighlight";
 
 interface LexicalFieldEditorProps {
   id: string;
@@ -160,6 +161,47 @@ function ActiveEditorPlugin({
     return () => {
       unregisterUpdate();
       unregisterFocus();
+    };
+  }, [editor]);
+
+  return null;
+}
+
+function SyntaxHighlightPlugin() {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    let activeRoot: HTMLElement | null = editor.getRootElement();
+    const refresh = () => {
+      if (activeRoot) {
+        updateEditorCssHighlights(activeRoot);
+      }
+    };
+
+    const unregisterRoot = editor.registerRootListener((nextRoot, prevRoot) => {
+      if (prevRoot) {
+        clearEditorCssHighlights(prevRoot);
+      }
+      activeRoot = nextRoot;
+      if (nextRoot) {
+        requestAnimationFrame(() => updateEditorCssHighlights(nextRoot));
+      }
+    });
+
+    const unregisterUpdate = editor.registerUpdateListener(() => {
+      requestAnimationFrame(refresh);
+    });
+
+    if (activeRoot) {
+      requestAnimationFrame(refresh);
+    }
+
+    return () => {
+      unregisterRoot();
+      unregisterUpdate();
+      if (activeRoot) {
+        clearEditorCssHighlights(activeRoot);
+      }
     };
   }, [editor]);
 
@@ -424,11 +466,19 @@ function LexicalToolbar({ typstEnabled, media }: { typstEnabled: boolean; media:
         <>
           <button
             type="button"
-            title="Inserir fórmula Typst inline ($$...$$)"
-            onClick={() => wrapWithDelimiters("$$", "$$")}
+            title="Inserir fórmula Typst inline ($math$)"
+            onClick={() => wrapWithDelimiters("$", "$")}
             className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
           >
-            {"$$"}
+            {"$"}
+          </button>
+          <button
+            type="button"
+            title="Inserir bloco matemático Typst ($ math $)"
+            onClick={() => wrapWithDelimiters("$ ", " $")}
+            className="toolbar-chip font-mono text-xs text-teal-800 hover:bg-teal-50"
+          >
+            {"$ $"}
           </button>
           <button
             type="button"
@@ -558,6 +608,7 @@ export function LexicalFieldEditor({
           <HistoryPlugin />
           <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
           <ActiveEditorPlugin onEditorFocus={onEditorFocus} />
+          <SyntaxHighlightPlugin />
           <SyncExternalValuePlugin value={value} lastEmittedRef={lastEmittedRef} />
         </LexicalComposer>
       </div>

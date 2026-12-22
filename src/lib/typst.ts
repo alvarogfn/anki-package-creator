@@ -21,12 +21,15 @@ function ensureTypstInitialized() {
 }
 
 /**
- * Matches Typst notation across plain text OR Lexical HTML paragraphs (`<p>$$</p><p>...</p><p>$$</p>`):
- * - Block: `$$ ... $$` spanning multiple lines/paragraphs or padded with whitespace/HTML breaks
- * - Inline: `$$...$$` (compact) or `$...$` (single dollar)
+ * Matches Typst notation across plain text OR Lexical HTML paragraphs:
+ * - Document block: `$$ ... $$` (including `<p>$$</p>...<p>$$</p>`)
+ * - Math block: `$ math $` (whitespace/newlines/paragraphs inside single `$`)
+ * - Inline math: `$math$` (compact single `$` without surrounding spaces)
  */
 const TYPST_BLOCK_HTML_REGEX =
-  /(?:<p\b[^>]*>\s*\$\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\$\s*<\/p>|\$\$([\s\S]+?)\$\$|\$(?!\s)([^$\n<]+?)(?<!\s)\$)/gi;
+  /(?:<p\b[^>]*>\s*\$\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\$\s*<\/p>|\$\$([\s\S]+?)\$\$|<p\b[^>]*>\s*\$\s*<\/p>([\s\S]+?)<p\b[^>]*>\s*\$\s*<\/p>|\$(?!\$)([^$]+?)(?<!\$)\$)/gi;
+
+export type TypstMode = "doc" | "block-math" | "inline-math";
 
 export function hasTypst(content: string): boolean {
   TYPST_BLOCK_HTML_REGEX.lastIndex = 0;
@@ -37,7 +40,6 @@ export function hasTypst(content: string): boolean {
  * Converts Lexical HTML fragments inside a Typst block back to clean plain Typst source code.
  */
 function htmlToTypstSource(raw: string): string {
-  // Replace block boundaries and line breaks with newlines before stripping tags
   const withNewlines = raw
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/p>\s*<p\b[^>]*>/gi, "\n")
@@ -59,16 +61,21 @@ function htmlToTypstSource(raw: string): string {
     .trim();
 }
 
-function buildTypstSource(rawCode: string, isDocumentBlock: boolean, typstHeader: string): string {
+function buildTypstSource(rawCode: string, mode: TypstMode, typstHeader: string): string {
   const header = typstHeader.trim() || DEFAULT_TYPST_HEADER;
   const code = htmlToTypstSource(rawCode);
 
-  if (isDocumentBlock) {
-    // Full Typst document: user writes any Typst markup, lilaq/cetz/cetz-plot code, math, etc.
+  if (mode === "doc") {
+    // Full Typst document: arbitrary markup, lilaq/cetz/cetz-plot, tables, etc.
     return `${header}\n\n${code}`;
   }
 
-  // Inline token: direct markup if starting with `#`, otherwise inline math
+  if (mode === "block-math") {
+    // Display math block: `$ math $`
+    return `${header}\n\n$ ${code} $`;
+  }
+
+  // Inline math: `$math$` (allow direct markup if starting with `#`)
   const body = code.startsWith("#") ? code : `$${code}$`;
   return `${header}\n\n${body}`;
 }
@@ -80,26 +87,26 @@ function escapeHtml(text: string): string {
 function normalizeInlineSvg(svgMarkup: string, display: boolean): string {
   const cleaned = svgMarkup.trim();
   if (display) {
-    return `<div style="margin: 0.65em 0; text-align: center; overflow-x: auto;">${cleaned}</div>`;
+    return `<div class="typst-block" style="margin: 0.65em 0; text-align: center; overflow-x: auto;">${cleaned}</div>`;
   }
-  return `<span style="display: inline-block; vertical-align: middle; line-height: 0;">${cleaned}</span>`;
+  return `<span class="typst-inline" style="display: inline-block; vertical-align: middle; line-height: 0;">${cleaned}</span>`;
 }
 
 export async function compileTypstToSvg(
   code: string,
-  isDocumentBlock: boolean,
+  mode: TypstMode,
   typstHeader: string = DEFAULT_TYPST_HEADER,
 ): Promise<string> {
   const cleanCode = htmlToTypstSource(code);
   const headerKey = typstHeader.trim();
-  const cacheKey = `${isDocumentBlock ? "doc" : "inline"}:${headerKey.length}:${headerKey}:${cleanCode}`;
+  const cacheKey = `${mode}:${headerKey.length}:${headerKey}:${cleanCode}`;
   const cached = svgCache.get(cacheKey);
   if (cached) return cached;
 
   ensureTypstInitialized();
-  const source = buildTypstSource(cleanCode, isDocumentBlock, headerKey);
+  const source = buildTypstSource(cleanCode, mode, headerKey);
   const svg = await $typst.svg({ mainContent: source });
-  const wrapped = normalizeInlineSvg(svg, isDocumentBlock);
+  const wrapped = normalizeInlineSvg(svg, mode !== "inline-math");
   svgCache.set(cacheKey, wrapped);
   return wrapped;
 }
@@ -109,7 +116,7 @@ interface TypstMatch {
   start: number;
   end: number;
   code: string;
-  isDocumentBlock: boolean;
+  mode: TypstMode;
 }
 
 function findTypstMatches(content: string): TypstMatch[] {
@@ -119,26 +126,31 @@ function findTypstMatches(content: string): TypstMatch[] {
   let m: RegExpExecArray | null;
   while ((m = TYPST_BLOCK_HTML_REGEX.exec(content)) !== null) {
     const fullMatch = m[0];
-    const htmlParaBlock = m[1];
+    const htmlDocBlock = m[1];
     const doubleDollarInner = m[2];
-    const singleDollarInner = m[3];
+    const htmlMathBlock = m[3];
+    const singleDollarInner = m[4];
 
     let code = "";
-    let isDocumentBlock = false;
+    let mode: TypstMode = "inline-math";
 
-    if (htmlParaBlock !== undefined) {
-      code = htmlParaBlock;
-      isDocumentBlock = true;
+    if (htmlDocBlock !== undefined) {
+      code = htmlDocBlock;
+      mode = "doc";
     } else if (doubleDollarInner !== undefined) {
       code = doubleDollarInner;
-      const containsHtmlBreaks = /<(?:br|\/p|p\b|\/div|div\b)/i.test(doubleDollarInner);
-      isDocumentBlock =
-        containsHtmlBreaks ||
-        doubleDollarInner.includes("\n") ||
-        (/^\s/.test(doubleDollarInner) && /\s$/.test(doubleDollarInner));
+      mode = "doc";
+    } else if (htmlMathBlock !== undefined) {
+      code = htmlMathBlock;
+      mode = "block-math";
     } else if (singleDollarInner !== undefined) {
       code = singleDollarInner;
-      isDocumentBlock = false;
+      const containsHtmlBreaks = /<(?:br|\/p|p\b|\/div|div\b)/i.test(singleDollarInner);
+      const isDisplayMath =
+        containsHtmlBreaks ||
+        singleDollarInner.includes("\n") ||
+        (/^\s/.test(singleDollarInner) && /\s$/.test(singleDollarInner));
+      mode = isDisplayMath ? "block-math" : "inline-math";
     }
 
     matches.push({
@@ -146,7 +158,7 @@ function findTypstMatches(content: string): TypstMatch[] {
       start: m.index,
       end: m.index + fullMatch.length,
       code,
-      isDocumentBlock,
+      mode,
     });
   }
 
@@ -155,7 +167,7 @@ function findTypstMatches(content: string): TypstMatch[] {
 
 /**
  * Replaces every Typst token in `content` with compiled inline SVG markup.
- * Handles both plain text and Lexical HTML `<p>...</p>` blocks cleanly.
+ * Handles `$math$` (inline), `$ math $` (display block), and `$$ ... $$` (document).
  */
 export async function renderTypstTokensToSvg(
   content: string,
@@ -171,7 +183,7 @@ export async function renderTypstTokensToSvg(
   for (const match of matches) {
     result += content.slice(cursor, match.start);
     try {
-      const svgHtml = await compileTypstToSvg(match.code, match.isDocumentBlock, typstHeader);
+      const svgHtml = await compileTypstToSvg(match.code, match.mode, typstHeader);
       result += svgHtml;
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro ao compilar Typst";

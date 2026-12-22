@@ -13,6 +13,9 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
 code,
@@ -88,4 +91,346 @@ pre {
   padding: 0.05rem 0.4rem;
   font-weight: 600;
   color: #065f46;
+}
+
+/* =====================================================================
+   Syntax Highlight — MathJax (\(\), \[\]) e Typst ($, $$ ... $$)
+   1. Lexical editor via CSS Custom Highlight API (::highlight(apc-*))
+   2. Code editor via synchronized backdrop (<span class="hl-tok-*">)
+   ===================================================================== */
+
+::highlight(apc-mjx-bg) {
+  background-color: rgba(251, 191, 36, 0.13);
+}
+::highlight(apc-typst-bg) {
+  background-color: rgba(20, 184, 166, 0.11);
+}
+::highlight(apc-mjx-delim) {
+  color: #b45309;
+  font-weight: 600;
+}
+::highlight(apc-typst-delim) {
+  color: #0f766e;
+  font-weight: 600;
+}
+::highlight(apc-cmd) {
+  color: #4338ca;
+}
+::highlight(apc-comment) {
+  color: #78716c;
+  font-style: italic;
+}
+::highlight(apc-string) {
+  color: #047857;
+}
+::highlight(apc-number) {
+  color: #c2410c;
+}
+::highlight(apc-brace) {
+  color: #7c3aed;
+}
+::highlight(apc-op) {
+  color: #57534e;
+}
+
+.hl-tok-mjx-delim {
+  color: #b45309;
+  font-weight: 600;
+}
+.hl-tok-typst-delim {
+  color: #0f766e;
+  font-weight: 600;
+}
+.hl-tok-cmd {
+  color: #4338ca;
+}
+.hl-tok-comment {
+  color: #78716c;
+  font-style: italic;
+}
+.hl-tok-string {
+  color: #047857;
+}
+.hl-tok-number {
+  color: #c2410c;
+}
+.hl-tok-brace {
+  color: #7c3aed;
+}
+.hl-tok-op {
+  color: #57534e;
+}
+
+/* =====================================================================
+   Dark Theme (html.dark)
+   ===================================================================== */
+
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark,
+html.dark body {
+  background-color: #0c0a09;
+  color: #f5f5f4;
+}
+
+html.dark ::selection {
+  background-color: rgba(245, 158, 11, 0.35);
+  color: #fafaf9;
+}
+
+/* Surfaces */
+html.dark .bg-white {
+  background-color: #1c1917;
+}
+html.dark .bg-stone-50,
+html.dark .bg-stone-50\/90,
+html.dark .bg-stone-50\/70 {
+  background-color: #141210;
+}
+html.dark header.bg-stone-50\/90 {
+  background-color: rgba(12, 10, 9, 0.88);
+}
+html.dark .bg-stone-100 {
+  background-color: #292524;
+}
+html.dark .bg-stone-200,
+html.dark .bg-stone-200\/80 {
+  background-color: #36322f;
+}
+html.dark .bg-stone-900 {
+  background-color: #f5f5f4;
+  color: #1c1917;
+}
+
+/* Borders */
+html.dark .border-stone-100 {
+  border-color: #292524;
+}
+html.dark .border-stone-200,
+html.dark .border-stone-200\/90 {
+  border-color: #2e2a27;
+}
+html.dark .border-stone-300 {
+  border-color: #44403c;
+}
+html.dark .divide-stone-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-stone-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #2e2a27;
+}
+
+/* Text */
+html.dark .text-stone-950,
+html.dark .text-stone-900 {
+  color: #f5f5f4;
+}
+html.dark .text-stone-800 {
+  color: #e7e5e4;
+}
+html.dark .text-stone-700 {
+  color: #d6d3d1;
+}
+html.dark .text-stone-600 {
+  color: #a8a29e;
+}
+html.dark .text-stone-500 {
+  color: #a8a29e;
+}
+html.dark .text-stone-400 {
+  color: #78716c;
+}
+html.dark .text-stone-50 {
+  color: #1c1917;
+}
+/* Selected sidebar card text overrides */
+html.dark button.bg-stone-900 .text-stone-300 {
+  color: #44403c;
+}
+html.dark button.bg-stone-900 .text-amber-300 {
+  color: #92400e;
+}
+html.dark button.bg-stone-900 .bg-stone-700 {
+  background-color: #e7e5e4;
+  color: #1c1917;
+}
+
+/* Hover states */
+html.dark .hover\:bg-white:hover {
+  background-color: #292524;
+}
+html.dark .hover\:bg-stone-100:hover,
+html.dark .hover\:bg-stone-200:hover,
+html.dark .hover\:bg-stone-200\/70:hover {
+  background-color: #292524;
+}
+html.dark .hover\:text-stone-950:hover,
+html.dark .hover\:text-stone-900:hover {
+  color: #fafaf9;
+}
+
+/* Focus states */
+html.dark .focus\:bg-white:focus,
+html.dark .focus-within\:bg-white:focus-within {
+  background-color: #1c1917;
+}
+html.dark .focus\:border-stone-400:focus,
+html.dark .focus-within\:border-stone-400:focus-within {
+  border-color: #78716c;
+}
+
+/* Inputs, selects, textareas */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #f5f5f4;
+}
+html.dark .hl-code-editor textarea {
+  color: transparent;
+  caret-color: #f5f5f4;
+}
+
+/* Buttons */
+html.dark .btn-primary {
+  background-color: #f5f5f4;
+  color: #1c1917;
+}
+html.dark .btn-primary:hover {
+  background-color: #e7e5e4;
+}
+html.dark .btn-secondary {
+  background-color: #292524;
+  border-color: #44403c;
+  color: #f5f5f4;
+}
+html.dark .btn-secondary:hover {
+  background-color: #36322f;
+}
+html.dark .btn-danger {
+  background-color: rgba(127, 29, 29, 0.35);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+}
+html.dark .btn-danger:hover {
+  background-color: rgba(153, 27, 27, 0.5);
+}
+html.dark .toolbar-chip {
+  color: #d6d3d1;
+}
+html.dark .toolbar-chip:hover {
+  background-color: #292524;
+  border-color: #44403c;
+  color: #fafaf9;
+}
+
+/* Accent badges */
+html.dark .bg-amber-50 {
+  background-color: rgba(180, 83, 9, 0.22);
+}
+html.dark .text-amber-800 {
+  color: #fcd34d;
+}
+html.dark .bg-teal-50 {
+  background-color: rgba(15, 118, 110, 0.25);
+}
+html.dark .text-teal-800 {
+  color: #5eead4;
+}
+html.dark .bg-emerald-50 {
+  background-color: rgba(6, 95, 70, 0.3);
+}
+html.dark .text-emerald-900 {
+  color: #a7f3d0;
+}
+html.dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+html.dark .bg-red-50 {
+  background-color: rgba(127, 29, 29, 0.3);
+}
+html.dark .text-red-900,
+html.dark .text-red-700 {
+  color: #fca5a5;
+}
+html.dark .border-red-200 {
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+/* Preview & Typst SVGs in dark mode */
+html.dark .card-preview-content code,
+html.dark .card-preview-content pre {
+  background-color: #292524;
+  color: #f5f5f4;
+}
+html.dark .cloze-blank {
+  background-color: rgba(180, 83, 9, 0.35);
+  color: #fde68a;
+}
+html.dark .cloze-answer {
+  background-color: rgba(6, 95, 70, 0.4);
+  color: #6ee7b7;
+}
+/* Keep Typst SVG plots & diagrams on a crisp light paper surface so colors stay true */
+html.dark .typst-block svg,
+html.dark .typst-inline svg {
+  background-color: #fafaf9;
+  border-radius: 0.5rem;
+  padding: 0.35rem;
+}
+
+/* Syntax Highlight colors in Dark Mode */
+html.dark::highlight(apc-mjx-bg) {
+  background-color: rgba(251, 191, 36, 0.14);
+}
+html.dark::highlight(apc-typst-bg) {
+  background-color: rgba(45, 212, 191, 0.13);
+}
+html.dark::highlight(apc-mjx-delim) {
+  color: #fbbf24;
+}
+html.dark::highlight(apc-typst-delim) {
+  color: #2dd4bf;
+}
+html.dark::highlight(apc-cmd) {
+  color: #a5b4fc;
+}
+html.dark::highlight(apc-comment) {
+  color: #78716c;
+}
+html.dark::highlight(apc-string) {
+  color: #6ee7b7;
+}
+html.dark::highlight(apc-number) {
+  color: #fdba74;
+}
+html.dark::highlight(apc-brace) {
+  color: #c4b5fd;
+}
+html.dark::highlight(apc-op) {
+  color: #a8a29e;
+}
+
+html.dark .hl-tok-mjx-delim {
+  color: #fbbf24;
+}
+html.dark .hl-tok-typst-delim {
+  color: #2dd4bf;
+}
+html.dark .hl-tok-cmd {
+  color: #a5b4fc;
+}
+html.dark .hl-tok-comment {
+  color: #78716c;
+}
+html.dark .hl-tok-string {
+  color: #6ee7b7;
+}
+html.dark .hl-tok-number {
+  color: #fdba74;
+}
+html.dark .hl-tok-brace {
+  color: #c4b5fd;
+}
+html.dark .hl-tok-op {
+  color: #a8a29e;
 }

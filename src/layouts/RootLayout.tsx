@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 export function RootLayout() {
   return (
@@ -21,6 +22,7 @@ export function RootLayout() {
           </NavLink>
 
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <span className="text-xs text-stone-500">
               Criado por{" "}
               <a
